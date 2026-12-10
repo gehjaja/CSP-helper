@@ -1,10 +1,10 @@
 [Setup]
 AppId=CSPHelperOffline
 AppName=CSP 备考助手（离线版）
-AppVersion=1.0
+AppVersion=1.1.0
 DefaultDirName={localappdata}\Programs\CSP-helper
 PrivilegesRequired=lowest
-OutputBaseFilename=CSP-helper-Windows-v1.0-Setup
+OutputBaseFilename=CSP-helper-Windows-v1.1-Setup
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayName=CSP 备考助手（离线版）

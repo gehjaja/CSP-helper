@@ -25,6 +25,35 @@ Replace-Text 'index.html' '运行 Python 样例与外部 OJ 需要联网。' 'Py
 Replace-Text 'index.html' 'navigator.serviceWorker.register("./sw.js")' 'Promise.resolve()'
 Replace-Text 'index.html' '.then(()=>navigator.serviceWorker.ready)' ''
 Replace-Text 'index.html' 'downloads/CSP-helper-v1.0.apk",base' 'https://gehjaja.github.io/CSP-helper/downloads/CSP-helper-v1.0.apk",base'
+$webViewVersion = '1.0.3650.58'
+$webViewHash = '911A472128C82AC8BAA0C486C23342CC9DD6E7DC50D754E676726642CA065C60'
+$webViewPackage = Join-Path ([IO.Path]::GetTempPath()) "csp-webview-$webViewVersion.nupkg"
+if (!(Test-Path -LiteralPath $webViewPackage) -or (Get-FileHash -LiteralPath $webViewPackage).Hash -ne $webViewHash) {
+    $url = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$webViewVersion/microsoft.web.webview2.$webViewVersion.nupkg"
+    & curl.exe --fail --silent --show-error --location --retry 2 --max-time 90 --output $webViewPackage $url
+    if ($LASTEXITCODE) { throw 'WebView2 SDK download failed' }
+}
+if ((Get-FileHash -LiteralPath $webViewPackage).Hash -ne $webViewHash) {
+    throw 'WebView2 SDK checksum mismatch'
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::OpenRead($webViewPackage)
+try {
+    $assemblies = 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll'
+    foreach ($name in $assemblies) {
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry("lib/net462/$name"), (Join-Path $OutputDir $name), $true)
+    }
+    foreach ($arch in 'x86', 'x64', 'arm64') {
+        $nativePath = "runtimes/win-$arch/native"
+        $directory = Join-Path $OutputDir $nativePath
+        New-Item -ItemType Directory -Force -Path $directory | Out-Null
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry("$nativePath/WebView2Loader.dll"), (Join-Path $directory 'WebView2Loader.dll'), $true)
+    }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('LICENSE.txt'), (Join-Path $OutputDir 'WebView2-LICENSE.txt'), $true)
+} finally {
+    $archive.Dispose()
+}
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
-& $csc /nologo /target:winexe /platform:anycpu /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$(Join-Path $OutputDir 'CSP-helper.exe')" (Join-Path $PSScriptRoot 'Launcher.cs')
-if ($LASTEXITCODE) {throw 'Launcher compilation failed'}
+$references = $assemblies | ForEach-Object { "/reference:$(Join-Path $OutputDir $_)" }
+& $csc /nologo /target:winexe /platform:anycpu /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll @references "/out:$(Join-Path $OutputDir 'CSP-helper.exe')" (Join-Path $PSScriptRoot 'Launcher.cs') (Join-Path $PSScriptRoot 'DesktopWindow.cs')
+if ($LASTEXITCODE) { throw 'Launcher compilation failed' }

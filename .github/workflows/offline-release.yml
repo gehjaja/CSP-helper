@@ -29,8 +29,11 @@ jobs:
           $installer = Get-Item "$env:RUNNER_TEMP/output/*.exe"
           $result = Start-Process $installer.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
           if ($result.ExitCode) { throw 'Installation failed' }
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=49328'
+          $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP/csp-webview-test"
+          $env:CSP_DESKTOP_CDP = 'http://127.0.0.1:49328'
           $app = Start-Process "$env:LOCALAPPDATA/Programs/CSP-helper/CSP-helper.exe" -ArgumentList '--test' -PassThru
-          try { node windows/smoke.cjs; if ($LASTEXITCODE) { throw 'Offline test failed' } } finally { $app.Kill() }
+          try { node windows/smoke.cjs; if ($LASTEXITCODE) { throw 'Offline test failed' } } finally { if (!$app.HasExited) { $app.Kill() } }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -52,4 +55,4 @@ jobs:
         run: |
           echo '6671ef30302c708cbb87152c877bbf8fa0fd55f40e4a8b2e65b7dce8c0d4bb86  downloads/CSP-helper-v1.0.apk' | sha256sum -c -
           tag=$(cat windows/version.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --title "CSP 备考助手 v1.0 · Windows 离线版与安卓版" --notes "Windows 下载 Setup.exe，安装后从桌面打开。题库与 Python 公开样例可断网使用，外部 OJ 需要联网。安卓下载 APK 后按系统提示安装。" installers/*.exe downloads/CSP-helper-v1.0.apk
+          gh release create "$tag" --target "$GITHUB_SHA" --title "CSP 备考助手 v1.1 · Windows 离线版" --notes "Windows 安装包加入内置洛谷评测页签。题库与 Python 公开样例可断网使用，洛谷评测需要联网与洛谷账号。" installers/*.exe downloads/CSP-helper-v1.0.apk

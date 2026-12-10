@@ -31,12 +31,7 @@ class Launcher {
                 catch (SocketException) { }
             });
             thread.IsBackground = true; thread.Start();
-            var window = new Form { Text = "CSP 备考助手 · 离线版", Width = 420, Height = 155, StartPosition=FormStartPosition.CenterScreen };
-            var label = new Label { Text = "练习期间请保留此窗口。关闭窗口即可退出离线服务。", Dock=DockStyle.Top, Height=44, Padding=new Padding(8) };
-            var button = new Button { Text = "打开本地题库", Dock=DockStyle.Top, Height=38 };
-            button.Click += (s,e) => Open(); window.Controls.Add(button); window.Controls.Add(label);
-            if (Array.IndexOf(args, "--test") < 0) window.Shown += (s,e) => Open();
-            Application.Run(window);
+            Application.Run(new DesktopWindow(Home, Array.IndexOf(args, "--test") >= 0));
             listener.Stop();
         }
     }

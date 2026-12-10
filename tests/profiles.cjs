@@ -77,8 +77,8 @@ async function importData(page,data) {
     });
     const links=page.getByRole('navigation',{name:'下载安装包'}).getByRole('link');
     await page.setViewportSize({width:320,height:844});
-    for(const [i,filename] of ['CSP-helper-Windows-v1.0-Setup.exe','CSP-helper-v1.0.apk'].entries()){
-      assert.equal(await links.nth(i).getAttribute('href'),'https://github.com/gehjaja/CSP-helper/releases/download/v1.0.0/'+filename);
+    for(const [i,filename] of ['v1.1.0/CSP-helper-Windows-v1.1-Setup.exe','v1.0.0/CSP-helper-v1.0.apk'].entries()){
+      assert.equal(await links.nth(i).getAttribute('href'),'https://github.com/gehjaja/CSP-helper/releases/download/'+filename);
       const box=await links.nth(i).boundingBox();
       assert.ok(box && box.x>=0 && box.x+box.width<=320 && box.y<80);
     }
