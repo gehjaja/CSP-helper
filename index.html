@@ -3,433 +3,932 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#02743B">
-<title>CSP 备考助手</title>
+<meta name="color-scheme" content="light dark">
+<script id="theme-init">try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s;}catch(e){}</script>
+<meta name="theme-color" content="#046C4E" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1117" media="(prefers-color-scheme: dark)">
+<meta name="description" content="CCF CSP 计算机软件能力认证 C++14 备考助手：离线真题练习、基础选择题、C++ 常用模板、常见坑点自检、STL 速查与本地多档案统计。">
+<title>备考总览 · CSP 备考助手</title>
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
-/* ============ 全局变量与主题 ============ */
+/* ============ 色彩体系与主题（支持跟随系统 / 手动深浅色） ============ */
 :root{
-  --bg:#F4F5F7;
-  --card:#FFFFFF;
-  --card-2:#F8F9FA;
-  --text:#16181D;
-  --muted:#6B7280;
-  --line:#E5E7EB;
-  --brand:#02743B;
-  --brand-soft:#E6F7EE;
-  --brand-text:#02542B;
-  --brand-on:#FFFFFF;
-  --ok:#0E9F6E;
-  --bad:#DC2626;
-  --warn:#C27803;
-  --radius:12px;
-  --radius-sm:8px;
-  --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.05);
-  --nav-h:58px;
+  --bg-light:#F4F6F5;
+  --bg-dark:#0D1117;
+  --card-light:#FFFFFF;
+  --card-dark:#151B23;
+  --card-2-light:#F6F8F7;
+  --card-2-dark:#1C232D;
+  --text-light:#131A17;
+  --text-dark:#E6EDF3;
+  --muted-light:#57655E;
+  --muted-dark:#93A0B0;
+  --line-light:#DFE5E1;
+  --line-dark:#2A3340;
+  --brand-light:#046C4E;
+  --brand-dark:#30DF8B;
+  --brand-hover-light:#035940;
+  --brand-hover-dark:#4BE89D;
+  --brand-soft-light:#E7F6EF;
+  --brand-soft-dark:#102A1E;
+  --brand-text-light:#03543C;
+  --brand-text-dark:#8CF2BE;
+  --brand-on-light:#FFFFFF;
+  --brand-on-dark:#062816;
+  --ok-light:#057A55;
+  --ok-dark:#34D399;
+  --bad-light:#DC2626;
+  --bad-dark:#F87171;
+  --warn-light:#B45309;
+  --warn-dark:#FBBF24;
+  --warn-soft-light:#FEF3C7;
+  --warn-soft-dark:#2A200D;
+  --hero-a-light:#E6F6EE;
+  --hero-a-dark:#0E261C;
+  --hero-b-light:#F2FAF6;
+  --hero-b-dark:#132128;
+  --scroll-thumb-light:#B8C4BE;
+  --scroll-thumb-dark:#3B4654;
+  --tok-kw-light:#B42318;
+  --tok-kw-dark:#FF7B72;
+  --tok-type-light:#0B61A4;
+  --tok-type-dark:#79C0FF;
+  --tok-str-light:#046C4E;
+  --tok-str-dark:#A5D6FF;
+  --tok-num-light:#9A3412;
+  --tok-num-dark:#FFA657;
+  --tok-pre-light:#0F766E;
+  --tok-pre-dark:#56D4DD;
+  --tok-cmt-light:#6B7280;
+  --tok-cmt-dark:#8B949E;
+
+  --bg:var(--bg-light);
+  --card:var(--card-light);
+  --card-2:var(--card-2-light);
+  --text:var(--text-light);
+  --muted:var(--muted-light);
+  --line:var(--line-light);
+  --brand:var(--brand-light);
+  --brand-hover:var(--brand-hover-light);
+  --brand-soft:var(--brand-soft-light);
+  --brand-text:var(--brand-text-light);
+  --brand-on:var(--brand-on-light);
+  --ok:var(--ok-light);
+  --bad:var(--bad-light);
+  --warn:var(--warn-light);
+  --warn-soft:var(--warn-soft-light);
+  --hero-a:var(--hero-a-light);
+  --hero-b:var(--hero-b-light);
+  --scroll-thumb:var(--scroll-thumb-light);
+  --tok-kw:var(--tok-kw-light);
+  --tok-type:var(--tok-type-light);
+  --tok-str:var(--tok-str-light);
+  --tok-num:var(--tok-num-light);
+  --tok-pre:var(--tok-pre-light);
+  --tok-cmt:var(--tok-cmt-light);
+
+  --radius:14px;
+  --radius-sm:9px;
+  --shadow:0 1px 2px rgba(15,23,42,.05), 0 4px 14px rgba(15,23,42,.04);
+  --shadow-float:0 8px 28px rgba(15,23,42,.12);
+  --nav-h:60px;
+  --mono:ui-monospace,"Cascadia Code","JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light dark;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --bg:#0F1216;
-    --card:#171C22;
-    --card-2:#1E242B;
-    --text:#E8EAED;
-    --muted:#9AA4B2;
-    --line:#2A313A;
-    --brand:#32F08C;
-    --brand-soft:#10281C;
-    --brand-text:#9BF3C4;
-    --brand-on:#062B18;
-    --shadow:0 1px 2px rgba(0,0,0,.4);
+    --bg:var(--bg-dark);
+    --card:var(--card-dark);
+    --card-2:var(--card-2-dark);
+    --text:var(--text-dark);
+    --muted:var(--muted-dark);
+    --line:var(--line-dark);
+    --brand:var(--brand-dark);
+    --brand-hover:var(--brand-hover-dark);
+    --brand-soft:var(--brand-soft-dark);
+    --brand-text:var(--brand-text-dark);
+    --brand-on:var(--brand-on-dark);
+    --ok:var(--ok-dark);
+    --bad:var(--bad-dark);
+    --warn:var(--warn-dark);
+    --warn-soft:var(--warn-soft-dark);
+    --hero-a:var(--hero-a-dark);
+    --hero-b:var(--hero-b-dark);
+    --scroll-thumb:var(--scroll-thumb-dark);
+    --tok-kw:var(--tok-kw-dark);
+    --tok-type:var(--tok-type-dark);
+    --tok-str:var(--tok-str-dark);
+    --tok-num:var(--tok-num-dark);
+    --tok-pre:var(--tok-pre-dark);
+    --tok-cmt:var(--tok-cmt-dark);
+    --shadow:0 1px 3px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.22);
+    --shadow-float:0 10px 30px rgba(0,0,0,.45);
+  }
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]){
+  color-scheme:dark;
+  --bg:var(--bg-dark);
+  --card:var(--card-dark);
+  --card-2:var(--card-2-dark);
+  --text:var(--text-dark);
+  --muted:var(--muted-dark);
+  --line:var(--line-dark);
+  --brand:var(--brand-dark);
+  --brand-hover:var(--brand-hover-dark);
+  --brand-soft:var(--brand-soft-dark);
+  --brand-text:var(--brand-text-dark);
+  --brand-on:var(--brand-on-dark);
+  --ok:var(--ok-dark);
+  --bad:var(--bad-dark);
+  --warn:var(--warn-dark);
+  --warn-soft:var(--warn-soft-dark);
+  --hero-a:var(--hero-a-dark);
+  --hero-b:var(--hero-b-dark);
+  --scroll-thumb:var(--scroll-thumb-dark);
+  --tok-kw:var(--tok-kw-dark);
+  --tok-type:var(--tok-type-dark);
+  --tok-str:var(--tok-str-dark);
+  --tok-num:var(--tok-num-dark);
+  --tok-pre:var(--tok-pre-dark);
+  --tok-cmt:var(--tok-cmt-dark);
+  --shadow:0 1px 3px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.22);
+  --shadow-float:0 10px 30px rgba(0,0,0,.45);
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]){
+  color-scheme:light;
+  --bg:var(--bg-light);
+  --card:var(--card-light);
+  --card-2:var(--card-2-light);
+  --text:var(--text-light);
+  --muted:var(--muted-light);
+  --line:var(--line-light);
+  --brand:var(--brand-light);
+  --brand-hover:var(--brand-hover-light);
+  --brand-soft:var(--brand-soft-light);
+  --brand-text:var(--brand-text-light);
+  --brand-on:var(--brand-on-light);
+  --ok:var(--ok-light);
+  --bad:var(--bad-light);
+  --warn:var(--warn-light);
+  --warn-soft:var(--warn-soft-light);
+  --hero-a:var(--hero-a-light);
+  --hero-b:var(--hero-b-light);
+  --scroll-thumb:var(--scroll-thumb-light);
+  --tok-kw:var(--tok-kw-light);
+  --tok-type:var(--tok-type-light);
+  --tok-str:var(--tok-str-light);
+  --tok-num:var(--tok-num-light);
+  --tok-pre:var(--tok-pre-light);
+  --tok-cmt:var(--tok-cmt-light);
+  --shadow:0 1px 2px rgba(15,23,42,.05), 0 4px 14px rgba(15,23,42,.04);
+  --shadow-float:0 8px 28px rgba(15,23,42,.12);
+}
+@supports (color: light-dark(white, black)){
+  :root{
+    --bg:light-dark(var(--bg-light),var(--bg-dark));
+    --card:light-dark(var(--card-light),var(--card-dark));
+    --card-2:light-dark(var(--card-2-light),var(--card-2-dark));
+    --text:light-dark(var(--text-light),var(--text-dark));
+    --muted:light-dark(var(--muted-light),var(--muted-dark));
+    --line:light-dark(var(--line-light),var(--line-dark));
+    --brand:light-dark(var(--brand-light),var(--brand-dark));
+    --brand-hover:light-dark(var(--brand-hover-light),var(--brand-hover-dark));
+    --brand-soft:light-dark(var(--brand-soft-light),var(--brand-soft-dark));
+    --brand-text:light-dark(var(--brand-text-light),var(--brand-text-dark));
+    --brand-on:light-dark(var(--brand-on-light),var(--brand-on-dark));
+    --ok:light-dark(var(--ok-light),var(--ok-dark));
+    --bad:light-dark(var(--bad-light),var(--bad-dark));
+    --warn:light-dark(var(--warn-light),var(--warn-dark));
+    --warn-soft:light-dark(var(--warn-soft-light),var(--warn-soft-dark));
+    --hero-a:light-dark(var(--hero-a-light),var(--hero-a-dark));
+    --hero-b:light-dark(var(--hero-b-light),var(--hero-b-dark));
+    --scroll-thumb:light-dark(var(--scroll-thumb-light),var(--scroll-thumb-dark));
+    --tok-kw:light-dark(var(--tok-kw-light),var(--tok-kw-dark));
+    --tok-type:light-dark(var(--tok-type-light),var(--tok-type-dark));
+    --tok-str:light-dark(var(--tok-str-light),var(--tok-str-dark));
+    --tok-num:light-dark(var(--tok-num-light),var(--tok-num-dark));
+    --tok-pre:light-dark(var(--tok-pre-light),var(--tok-pre-dark));
+    --tok-cmt:light-dark(var(--tok-cmt-light),var(--tok-cmt-dark));
   }
 }
 
-/* ============ 基础重置 ============ */
+/* ============ 基础重置与排版 ============ */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+[hidden]{display:none!important;}
 html,body{margin:0;padding:0;}
+html{accent-color:var(--brand);scrollbar-color:var(--scroll-thumb) transparent;}
 body{
   background:var(--bg);
   color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
-  font-size:16px;
-  line-height:1.55;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:15.5px;
+  line-height:1.6;
   -webkit-font-smoothing:antialiased;
-  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px);
 }
-button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:none;background:none;}
-input,select{font-family:inherit;font-size:16px;color:inherit;}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0;}
+button:disabled{cursor:default;opacity:.55;}
+input,select,textarea{font-family:inherit;font-size:15.5px;color:inherit;}
+button,input,select,textarea{touch-action:manipulation;}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{
+  outline:3px solid var(--brand);outline-offset:3px;
+}
+h1,h2,h3{text-wrap:balance;}
+.visually-hidden:where(:not(:focus-within,:active)){
+  position:absolute!important;clip-path:inset(50%)!important;overflow:hidden!important;
+  width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;white-space:nowrap!important;
+}
 
-/* ============ 顶部标题栏 ============ */
+/* ============ 顶部标题栏（左右对称居中） ============ */
 .appbar{
   position:sticky;top:0;z-index:20;
-  background:var(--card);
+  background:color-mix(in srgb,var(--card) 92%,transparent);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line);
-  padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  padding-top:env(safe-area-inset-top);
 }
-.appbar h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.2px;}
-.bar-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.release-links{display:flex;gap:4px;margin-left:auto}
-.release-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 7px;color:var(--brand-text);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.appbar-inner{
+  max-width:960px;margin:0 auto;
+  padding:8px 14px 10px;
+}
+.bar-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+.appbar h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.25;}
+.release-links{display:flex;align-items:center;gap:4px;margin-left:auto;}
+.release-links a{
+  display:inline-flex;align-items:center;min-height:36px;padding:0 8px;
+  border-radius:8px;color:var(--brand-text);background:var(--brand-soft);
+  font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;
+  transition:background .15s,transform .12s;
+}
 .appbar .sub{font-size:12px;color:var(--muted);margin-top:2px;}
+.profile-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;
+}
+.profile-bar span{overflow-wrap:anywhere;color:var(--muted);}
+.profile-bar button{
+  padding:6px 11px;border:1px solid var(--line);border-radius:8px;
+  color:var(--brand-text);background:var(--card-2);font-size:12.5px;font-weight:500;flex-shrink:0;
+}
 
-/* ============ 页面容器 ============ */
-.page{display:none;padding:16px 16px 24px;}
+/* ============ 主容器与卡片 ============ */
+.page{display:none;max-width:960px;margin:0 auto;padding:14px 14px 28px;}
 .page.active{display:block;}
-
-/* ============ 卡片 ============ */
 .card{
-  background:var(--card);
-  border:1px solid var(--line);
-  border-radius:var(--radius);
-  padding:16px;
-  box-shadow:var(--shadow);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px;box-shadow:var(--shadow);min-width:0;
 }
-.card + .card{margin-top:12px;}
+.card + .card{margin-top:14px;}
 .card-title{
-  font-size:15px;font-weight:600;margin:0 0 12px;
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:15.5px;font-weight:650;margin:0 0 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
 }
-.card-title .hint{font-size:12px;font-weight:400;color:var(--muted);}
+.card-title .hint{font-size:12px;font-weight:500;color:var(--muted);}
+.section-heading{margin:20px 0 10px;font-size:15px;font-weight:650;color:var(--muted);letter-spacing:.02em;}
 
-/* ============ 首页 KPI ============ */
-.kpi-row{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+/* ============ 首页顶部工具与备份条 ============ */
+.home-top-tools{display:flex;flex-direction:column;gap:10px;margin-bottom:14px;}
+.install-home{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.backup-strip{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:11px 14px;border-radius:var(--radius-sm);
+  background:var(--card);border:1px solid var(--line);
+}
+.backup-strip.is-overdue{
+  background:var(--warn-soft);
+  border-color:color-mix(in srgb,var(--warn) 45%,var(--line));
+}
+.backup-strip-copy{flex:1 1 240px;min-width:0;}
+.backup-strip-copy strong{display:block;font-size:13px;font-weight:650;}
+.backup-strip-copy .about{margin:2px 0 0;font-size:12px;line-height:1.5;}
+.backup-strip .favorite-btn{margin:0;flex-shrink:0;}
+
+/* ============ 倒计时 Hero 与 KPI ============ */
+.countdown{
+  position:relative;
+  background:linear-gradient(135deg,var(--hero-a),var(--hero-b));
+  border:1px solid color-mix(in srgb,var(--brand) 28%,var(--line));
+  border-radius:var(--radius);padding:20px;margin-bottom:14px;min-width:0;
+}
+.countdown .cd-label{font-size:13px;font-weight:500;color:var(--brand-text);}
+.countdown .cd-num{
+  font-size:42px;font-weight:750;color:var(--brand-text);
+  font-variant-numeric:tabular-nums;line-height:1.12;margin:6px 0;letter-spacing:-.02em;
+}
+.countdown .cd-num small{font-size:15px;font-weight:600;margin-left:4px;}
+.countdown .cd-date{font-size:13px;color:var(--brand-text);opacity:.85;}
+.countdown .cd-settings{
+  position:absolute;right:16px;top:16px;font-size:12.5px;font-weight:600;
+  color:var(--brand-text);background:color-mix(in srgb,var(--card) 80%,transparent);
+  padding:6px 12px;border:1px solid color-mix(in srgb,var(--brand) 40%,var(--line));border-radius:999px;
+}
+
+.kpi-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .kpi{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-  padding:14px;box-shadow:var(--shadow);
+  padding:14px 16px;box-shadow:var(--shadow);min-width:0;
 }
-.kpi .k-label{font-size:12px;color:var(--muted);}
-.kpi .k-value{font-size:22px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums;}
-.kpi .k-value small{font-size:13px;font-weight:400;color:var(--muted);margin-left:2px;}
+.kpi .k-label{font-size:12px;color:var(--muted);font-weight:500;}
+.kpi .k-value{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.2;}
+.kpi .k-value small{font-size:12.5px;font-weight:500;color:var(--muted);margin-left:3px;}
 
-.countdown{
-  background:var(--brand-soft);border:1px solid var(--brand);
-  border-radius:var(--radius);padding:16px;margin-bottom:12px;
+/* ============ 今日三题与主操作 ============ */
+.daily-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;}
+.daily-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 12px;border-radius:var(--radius-sm);
+  background:var(--card-2);border:1px solid var(--line);
 }
-.countdown .cd-label{font-size:13px;color:var(--brand-text);}
-.countdown .cd-num{font-size:32px;font-weight:700;color:var(--brand-text);font-variant-numeric:tabular-nums;line-height:1.2;}
-.countdown .cd-num small{font-size:14px;font-weight:500;margin-left:2px;}
-.countdown .cd-date{font-size:12px;color:var(--brand-text);opacity:.8;margin-top:2px;}
+.daily-item.is-current{
+  border-color:color-mix(in srgb,var(--brand) 55%,var(--line));
+  background:var(--brand-soft);
+}
+.daily-item-main{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 200px;}
+.daily-item-title{font-size:14.5px;font-weight:550;overflow-wrap:anywhere;}
+.daily-item-meta{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.daily-tag{font-size:12px;color:var(--muted);}
+.daily-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;}
+.daily-actions .btn{flex:1 1 180px;margin:0;}
+.daily-actions .favorite-btn{margin:0;min-height:46px;padding:0 16px;}
 
-/* ============ 目标线 ============ */
+.home-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0;}
+.home-actions .btn{margin:0;}
+.home-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px;}
+.home-grid .card + .card{margin-top:0;}
+
+/* ============ 状态徽章与题位标签 ============ */
+.slot-badge{
+  display:inline-flex;align-items:center;
+  background:var(--brand-soft);color:var(--brand-text);
+  padding:2px 7px;border-radius:6px;font-size:11.5px;font-weight:600;
+  margin:0 5px 0 0;vertical-align:middle;line-height:1.4;
+}
+.slot-badge.slot-3{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);}
+.slot-badge.slot-4,.slot-badge.slot-5{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);}
+.status-pill{
+  display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;
+  font-size:11.5px;font-weight:600;background:var(--card);border:1px solid var(--line);color:var(--muted);
+}
+.status-pill.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok);}
+.status-pill.current{background:var(--brand);border-color:var(--brand);color:var(--brand-on);}
+.status-pill.fav{background:color-mix(in srgb,var(--warn) 14%,transparent);border-color:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--warn);}
+
+/* ============ 整套模拟卡片 ============ */
+.paper-switch select{
+  padding:6px 10px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card-2);font-size:13px;font-weight:600;color:var(--brand-text);
+}
+.paper-list{margin-top:8px;}
+.paper-row{gap:10px;flex-wrap:wrap;}
+.paper-row-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;}
+.paper-row-side{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto;}
+.paper-q-btn{
+  padding:7px 11px;border:1px solid var(--line);border-radius:8px;
+  background:var(--card-2);color:var(--text);font-size:13.5px;font-weight:550;text-align:left;
+  transition:border-color .15s,background .15s;
+}
+.paper-q-btn small{color:var(--brand-text);font-weight:500;margin-left:4px;}
+.paper-row-side a{color:var(--brand-text);font-size:13px;font-weight:550;text-decoration:none;}
+.paper-row-side a:hover{text-decoration:underline;}
+.score-input{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);}
+.score-input input{
+  width:4.4em;padding:6px 8px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card-2);font-size:14px;font-variant-numeric:tabular-nums;
+}
+.paper-clock{margin:12px 0 4px;font-variant-numeric:tabular-nums;}
+.paper-total{margin:4px 0 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
+.score-goal-text{font-size:13px;color:var(--muted);margin-bottom:6px;}
+#scoreProgress progress{width:100%;height:8px;margin-bottom:10px;}
+
+/* ============ 目标线与薄弱考点 ============ */
 .goal-line{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:12px 0;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 0;border-bottom:1px solid var(--line);
 }
 .goal-line:last-child{border-bottom:none;padding-bottom:0;}
 .goal-line .g-name{font-size:14px;color:var(--muted);}
 .goal-line .g-val{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
 .goal-line.current .g-name,.goal-line.current .g-val{color:var(--brand-text);}
-.goal-line.current{position:relative;}
+.goal-line.current{position:relative;padding-left:10px;}
 .goal-line.current::before{
-  content:"";position:absolute;left:-16px;top:50%;transform:translateY(-50%);
-  width:3px;height:22px;background:var(--brand);border-radius:0 2px 2px 0;
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:3px;height:18px;background:var(--brand);border-radius:2px;
+}
+.weak-row{
+  display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;
+  border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--card-2);
+  transition:border-color .15s,background .15s;
+}
+.weak-row:last-child{margin-bottom:0;}
+.weak-row .p-top{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:550;margin-bottom:6px;}
+.weak-row .p-val{color:var(--warn);font-size:12.5px;font-weight:600;}
+
+/* ============ 刷题区与题面 ============ */
+.practice-source{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-bottom:12px;flex-wrap:wrap;
+}
+.practice-source p{margin:0;font-size:13px;color:var(--muted);}
+.practice-source-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.practice-source button{
+  padding:8px 12px;background:var(--card);border:1px solid var(--line);
+  color:var(--brand-text);border-radius:var(--radius-sm);font-size:13px;font-weight:550;
+}
+.review-banner{
+  margin:0 0 12px;padding:10px 14px;border-radius:var(--radius-sm);
+  background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);
+  color:var(--brand-text);font-size:13px;font-weight:600;
 }
 
-/* ============ 刷题区 ============ */
 .chips{
-  display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;
+  display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px;
   scrollbar-width:none;
 }
 .chips::-webkit-scrollbar{display:none;}
 .chip{
   flex:0 0 auto;padding:7px 14px;border-radius:999px;
   border:1px solid var(--line);background:var(--card);
-  font-size:13px;color:var(--muted);white-space:nowrap;
+  font-size:13px;color:var(--muted);font-weight:500;white-space:nowrap;
+  transition:background .15s,border-color .15s,color .15s;
 }
-.chip.active{background:var(--brand);border-color:var(--brand);color:var(--brand-on);font-weight:500;}
+.chip.active{background:var(--brand);border-color:var(--brand);color:var(--brand-on);font-weight:600;}
 
-.q-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted);}
-.q-tag{background:var(--card-2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;}
-.q-text{font-size:16px;font-weight:500;line-height:1.6;margin:0 0 14px;white-space:pre-wrap;}
+.q-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:12.5px;color:var(--muted);}
+.q-tag{background:var(--card-2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:550;color:var(--text);}
+.q-text{font-size:16px;font-weight:550;line-height:1.65;margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;}
 
-/* ---- 真题题面 ---- */
-.prob-title{font-size:17px;font-weight:600;margin:2px 0 4px;line-height:1.4;}
-.prob-meta{font-size:12px;color:var(--muted);margin-bottom:14px;font-variant-numeric:tabular-nums;}
-.prob-sec{margin-top:14px;}
+.prob-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 0 6px;}
+.prob-title-row .favorite-btn{margin:0;flex-shrink:0;}
+.prob-title{font-size:19px;font-weight:700;margin:0;line-height:1.35;}
+.prob-meta{font-size:12.5px;color:var(--muted);margin-bottom:8px;font-variant-numeric:tabular-nums;}
+.prob-ref{margin-bottom:6px;}
+.prob-sec{margin-top:16px;}
 .prob-sec h4{
-  font-size:13px;font-weight:600;color:var(--brand-text);
-  margin:0 0 6px;padding-left:9px;position:relative;
+  font-size:13.5px;font-weight:650;color:var(--brand-text);
+  margin:0 0 7px;padding-left:10px;position:relative;
 }
 .prob-sec h4::before{
   content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
-  width:3px;height:13px;background:var(--brand);border-radius:2px;
+  width:3px;height:14px;background:var(--brand);border-radius:2px;
 }
-.prob-sec p{font-size:14px;line-height:1.75;margin:0;white-space:pre-wrap;}
-.sample{margin-top:8px;}
-.sample-label{font-size:12px;color:var(--muted);margin:6px 0 4px;}
+.prob-sec p{font-size:14.5px;line-height:1.78;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+
+.sample{margin-top:10px;}
+.sample-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 4px;}
+.sample-label{font-size:12px;font-weight:600;color:var(--muted);margin:8px 0 4px;}
+.sample-bar .sample-label{margin:0;}
 .sample-pre{
-  margin:0;padding:10px 12px;border-radius:var(--radius-sm);
+  margin:0;padding:11px 13px;border-radius:var(--radius-sm);
   background:var(--card-2);border:1px solid var(--line);
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all;
-  font-variant-numeric:tabular-nums;
+  font-family:var(--mono);font-size:13px;line-height:1.6;
+  white-space:pre-wrap;word-break:break-word;font-variant-numeric:tabular-nums;
 }
 
-/* ---- 自评三档 ---- */
-.assess-tip{font-size:13px;color:var(--muted);margin-bottom:10px;line-height:1.6;}
+/* ============ 一键复制按钮与提示气泡 ============ */
+.copy{position:relative;display:inline-flex;align-items:center;}
+.copy-button{
+  display:inline-flex;align-items:center;gap:5px;
+  min-inline-size:32px;min-block-size:30px;padding:4px 10px;
+  border-radius:7px;border:1px solid var(--line);background:var(--card);
+  font-size:12px;font-weight:550;color:var(--brand-text);
+  transition:border-color .15s,background .15s;
+}
+.copy-button .copy-ico-done{display:none;}
+.copy-button[data-copied]{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card));}
+.copy-button[data-copied] .copy-ico-default{display:none;}
+.copy-button[data-copied] .copy-ico-done{display:inline-block;}
+.copy-button[data-failed]{border-color:var(--bad);color:var(--bad);}
+.copy-tip{
+  position:absolute;inset-block-end:calc(100% + 6px);inset-inline-end:0;
+  padding:3px 8px;border-radius:6px;background:var(--text);color:var(--bg);
+  font-size:11.5px;font-weight:550;white-space:nowrap;pointer-events:none;
+  opacity:0;transform:translateY(3px);transition:opacity .15s,transform .15s;z-index:10;
+}
+.copy-button[data-copied] + .copy-tip,
+.copy-button[data-failed] + .copy-tip{opacity:1;transform:translateY(0);}
+
+/* ============ 我的解答与代码区 ============ */
+.study-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;}
+.study-panel-head .card-title{margin:0;}
+.study-timer-pill{
+  font-size:12.5px;color:var(--brand-text);background:var(--brand-soft);
+  padding:4px 10px;border-radius:999px;font-variant-numeric:tabular-nums;
+}
+.editor-toolbar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-top:8px;
+}
+.editor-lang{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;min-width:0;}
+.editor-lang label{margin:0!important;font-size:13px!important;white-space:nowrap;}
+.editor-lang select{padding:6px 10px;font-size:13px;max-width:100%;min-width:0;}
+.editor-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.btn-tool{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-block-size:32px;padding:5px 12px;border-radius:8px;
+  border:1px solid var(--line);background:var(--card-2);color:var(--text);
+  font-size:13px;font-weight:550;transition:border-color .15s,background .15s;
+}
+.btn-tool.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-on);}
+.btn-tool.danger-soft{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));color:var(--bad);}
+.study-panel label{display:block;margin:14px 0 6px;font-size:13.5px;font-weight:600;}
+.label-hint{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px;}
+.study-panel textarea,.study-panel select,.study-panel input{
+  max-width:100%;padding:10px 12px;border:1px solid var(--line);
+  border-radius:var(--radius-sm);background:var(--card-2);color:inherit;font:inherit;
+}
+.study-panel textarea,.study-panel input{display:block;width:100%;}
+.study-panel textarea{resize:vertical;line-height:1.55;}
+#studyCode{font-family:var(--mono);font-size:13.5px;tab-size:4;line-height:1.6;}
+.oj-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:6px;}
+.oj-grid select{width:100%;}
+.draft-status{display:block;margin-top:8px;}
+
+/* ---- C++ 自检与速查工具 ---- */
+#cppToolsMount{margin-top:12px;}
+.runner-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.cpp-lint-report{
+  margin-top:6px;padding:10px 12px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--card-2);
+  display:flex;flex-direction:column;gap:8px;
+}
+.cpp-lint-report[data-state="ok"]{
+  border-color:color-mix(in srgb,var(--ok) 48%,var(--line));
+  background:color-mix(in srgb,var(--ok) 8%,var(--card-2));
+}
+.cpp-lint-report[data-state="warn"]{
+  border-color:color-mix(in srgb,var(--warn) 48%,var(--line));
+  background:color-mix(in srgb,var(--warn) 7%,var(--card-2));
+}
+.cpp-lint-report[data-stale="true"]{opacity:.72;}
+.lint-item{font-size:13px;line-height:1.55;padding-left:10px;border-left:3px solid var(--line);}
+.lint-item strong{display:block;font-size:13.5px;margin-bottom:1px;}
+.lint-item span{color:var(--muted);}
+.lint-warn{border-left-color:var(--warn);}
+.lint-warn strong{color:var(--warn);}
+.lint-tip{border-left-color:var(--brand);}
+.lint-tip strong{color:var(--brand-text);}
+.lint-ok{border-left-color:var(--ok);}
+.lint-ok strong{color:var(--ok);}
+
+/* ---- C++ 语法高亮 ---- */
+.tok-kw{color:var(--tok-kw);font-weight:600;}
+.tok-type{color:var(--tok-type);}
+.tok-str{color:var(--tok-str);}
+.tok-num{color:var(--tok-num);}
+.tok-pre{color:var(--tok-pre);}
+.tok-cmt{color:var(--tok-cmt);font-style:italic;}
+
+/* ---- C++ / STL 速查弹窗（原生 modal dialog） ---- */
+dialog.stl-dialog{
+  width:min(760px,calc(100vw - 24px));max-height:min(84vh,780px);
+  padding:0;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--card);color:var(--text);box-shadow:var(--shadow-float);
+}
+dialog.stl-dialog:modal{overscroll-behavior:contain;}
+dialog.stl-dialog::backdrop{
+  overflow:hidden;overscroll-behavior:contain;
+  background:rgba(10,16,24,.52);backdrop-filter:blur(3px);
+}
+dialog.stl-dialog[open]{display:flex;flex-direction:column;}
+.stl-dialog-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 18px;border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.stl-dialog-head h1{margin:0;font-size:17px;font-weight:700;}
+.stl-dialog-head form{margin:0;}
+.stl-dialog-body{padding:16px 18px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;}
+.stl-sec h2{margin:0 0 8px;font-size:14px;font-weight:650;color:var(--brand-text);}
+.stl-table{width:100%;border-collapse:collapse;font-size:13px;}
+.stl-table th,.stl-table td{
+  text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;
+}
+.stl-table th{color:var(--muted);font-weight:600;background:var(--card-2);}
+.stl-table code{font-family:var(--mono);font-size:12.5px;}
+.stl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;}
+.stl-card{padding:11px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card-2);}
+.stl-card h3{margin:0 0 6px;font-size:13px;font-weight:650;color:var(--text);}
+.stl-card pre{margin:0;font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);}
+
+/* ---- 自评、选择题与参考代码 ---- */
+.assess-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.assess-nav{display:flex;gap:8px;flex-wrap:wrap;}
+.assess-nav .favorite-btn{margin:0;}
+.assess-tip{font-size:13.5px;color:var(--muted);line-height:1.6;}
 .assess{display:flex;flex-direction:column;gap:9px;}
 .assess-btn{
-  display:block;width:100%;text-align:left;padding:13px 14px;
+  display:block;width:100%;text-align:left;padding:13px 15px;
   border:1px solid var(--line);border-radius:var(--radius-sm);
-  background:var(--card-2);font-size:15px;line-height:1.4;
-  transition:border-color .12s,background .12s;
+  background:var(--card-2);font-size:15px;font-weight:550;line-height:1.4;
+  transition:border-color .15s,background .15s,transform .1s;
 }
 .assess-btn.ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));}
 .assess-btn.mid{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));}
 .assess-btn.no{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));}
 
-/* ---- 选择题选项 ---- */
 .opts{display:flex;flex-direction:column;gap:10px;}
 .opt{
-  display:flex;gap:10px;align-items:flex-start;text-align:left;
+  display:flex;gap:11px;align-items:flex-start;text-align:left;
   width:100%;padding:13px 14px;
   border:1px solid var(--line);border-radius:var(--radius-sm);
-  background:var(--card);line-height:1.5;font-size:15px;
-  transition:border-color .12s,background .12s;
+  background:var(--card);line-height:1.55;font-size:15px;
+  transition:border-color .15s,background .15s;
 }
 .opt .idx{
-  flex:0 0 auto;width:22px;height:22px;border-radius:50%;
+  flex:0 0 auto;width:24px;height:24px;border-radius:50%;
   background:var(--card-2);border:1px solid var(--line);
-  font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;
   margin-top:1px;
 }
-.opt.correct{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent);}
+.opt.correct{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 11%,transparent);opacity:1!important;}
 .opt.correct .idx{background:var(--ok);border-color:var(--ok);color:#fff;}
-.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent);}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 11%,transparent);opacity:1!important;}
 .opt.wrong .idx{background:var(--bad);border-color:var(--bad);color:#fff;}
 
-/* ---- 参考代码 ---- */
-.code-head{font-size:13px;font-weight:600;margin:16px 0 6px;color:var(--brand-text);}
+.choice-hint-row{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:12px;}
+.choice-hint-row .btn{width:auto;margin:0;padding:10px 16px;font-size:14px;}
+.choice-hint{text-align:center;}
+.kbd-hint{display:none;}
+
+.revise-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:13.5px;}
+.revise-row label{font-weight:600;color:var(--muted);}
+.revise-row select{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card-2);font-size:13.5px;}
+
+.code-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:16px 0 8px;
+}
+.code-head-title{font-size:13.5px;font-weight:650;color:var(--brand-text);}
+.code-head-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.code-head-tools select{padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card-2);font-size:12.5px;font-weight:600;}
+.wrap-toggle{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);cursor:pointer;}
 .code-block{
-  margin:0;padding:12px;border-radius:var(--radius-sm);
+  margin:0;padding:13px 14px;border-radius:var(--radius-sm);
   background:var(--card-2);border:1px solid var(--line);
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:12.5px;line-height:1.65;
+  font-family:var(--mono);font-size:13px;line-height:1.65;
   white-space:pre;overflow-x:auto;-webkit-overflow-scrolling:touch;
+}
+.code-block.wrap{white-space:pre-wrap;overflow-wrap:anywhere;}
+@media (max-width:600px){
+  .code-block{white-space:pre-wrap;overflow-wrap:anywhere;}
+  .code-block.nowrap{white-space:pre;}
 }
 
 .answer-box{
-  margin-top:14px;padding:14px;border-radius:var(--radius-sm);
+  padding:14px 16px;border-radius:var(--radius-sm);
   border:1px solid var(--line);background:var(--card-2);
 }
-.answer-box .a-title{font-size:14px;font-weight:600;margin-bottom:6px;}
+.answer-box .a-title{font-size:14.5px;font-weight:650;margin-bottom:6px;}
 .answer-box .a-title.ok{color:var(--ok);}
 .answer-box .a-title.bad{color:var(--bad);}
-.answer-box .a-exp{font-size:14px;color:var(--text);line-height:1.65;}
+.answer-box .a-exp{font-size:14.5px;color:var(--text);line-height:1.7;white-space:pre-wrap;}
 .answer-box .a-exp b{color:var(--brand-text);}
 
+.step-actions{display:flex;gap:10px;margin-top:14px;}
+.step-actions .btn{margin:0;}
+.step-actions .btn.ghost{flex:0 0 auto;width:auto;padding:13px 18px;}
+.step-actions .btn:not(.ghost){flex:1;}
+
+/* ============ 通用按钮 ============ */
 .btn{
-  display:block;width:100%;padding:14px;border-radius:var(--radius-sm);
+  display:block;width:100%;padding:13px 16px;border-radius:var(--radius-sm);
   background:var(--brand);color:var(--brand-on);
-  font-size:16px;font-weight:600;text-align:center;margin-top:14px;
+  font-size:15.5px;font-weight:650;text-align:center;margin-top:14px;
+  transition:background .15s,transform .1s;
 }
 .btn[hidden]{display:none;}
-#paperPanel button:disabled,#startDaily:disabled{opacity:.65;}
-.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line);font-weight:500;}
-.btn.danger{background:var(--card);color:var(--bad);border:1px solid var(--bad);font-weight:500;}
-
-/* ============ 空状态 ============ */
-.empty{
-  text-align:center;padding:40px 20px;color:var(--muted);font-size:14px;
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line);font-weight:550;}
+.btn.danger{background:var(--card);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 55%,var(--line));font-weight:550;}
+.favorite-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  margin:4px 0 10px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;
+  color:var(--brand-text);background:var(--card-2);font-size:13.5px;font-weight:550;
+  transition:border-color .15s,background .15s;
 }
-.empty .e-icon{font-size:34px;display:block;margin-bottom:10px;opacity:.5;}
+.favorite-btn.is-fav{
+  border-color:color-mix(in srgb,var(--warn) 50%,var(--line));
+  background:var(--warn-soft);color:var(--warn);
+}
+.apk-link{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:8px 16px;border-radius:var(--radius-sm);
+  background:var(--brand);color:var(--brand-on);font-weight:650;text-decoration:none;
+}
 
-/* ============ 统计图表 ============ */
-.bars{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:6px;}
-.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;}
+/* ============ 题库目录与列表 ============ */
+.bank-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;}
+.bank-filters .field{margin:0;min-width:0;}
+.bank-filters input,.bank-filters select{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card-2);
+}
+.bank-result{
+  display:block;text-align:left;width:100%;margin-top:8px;padding:13px 14px;
+  border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);
+  transition:border-color .15s,background .15s;
+}
+.bank-result-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.bank-result strong{display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere;}
+.bank-flags{display:inline-flex;gap:5px;align-items:center;flex-shrink:0;}
+.bank-result-sub{display:block;font-size:12.5px;color:var(--muted);margin-top:5px;}
+
+/* ============ 官方资源 ============ */
+.resource-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;}
+.resource-link{
+  display:block;padding:16px;border:1px solid var(--line);border-radius:var(--radius);
+  color:var(--text);background:var(--card-2);text-decoration:none;
+  transition:border-color .15s,background .15s;
+}
+.resource-link strong{display:block;color:var(--brand-text);margin-bottom:5px;font-size:15.5px;}
+.resource-link span{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere;}
+.resource-intro{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.75;}
+.resource-steps{padding-left:20px;font-size:14px;line-height:1.8;margin-bottom:0;}
+.resource-steps li+li{margin-top:8px;}
+
+/* ============ 空状态、统计图表与错题本 ============ */
+.empty{text-align:center;padding:36px 20px;color:var(--muted);font-size:14px;}
+.empty .e-icon{font-size:32px;display:block;margin-bottom:8px;opacity:.55;}
+
+.bars{
+  display:flex;align-items:flex-end;gap:8px;height:132px;
+  margin-top:8px;padding-top:16px;border-bottom:1px solid var(--line);padding-bottom:6px;
+}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;}
 .bar-col .bar{
-  width:100%;max-width:34px;border-radius:4px 4px 0 0;
-  background:var(--brand);min-height:3px;transition:height .2s;
+  width:100%;max-width:36px;border-radius:6px 6px 2px 2px;
+  background:var(--brand);min-height:4px;transition:height .2s;
 }
 .bar-col .bar.zero{background:var(--line);}
-.bar-col .bar-num{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
-.bar-col .bar-day{font-size:11px;color:var(--muted);}
+.bar-col .bar-num{font-size:11.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;}
+.bar-col .bar-day{font-size:11.5px;color:var(--muted);}
 
-.progress-row{margin-bottom:12px;}
-.progress-row:last-child{margin-bottom:0;}
-.progress-row .p-top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;}
-.progress-row .p-top .p-val{color:var(--muted);font-variant-numeric:tabular-nums;}
-.progress-track{height:7px;border-radius:999px;background:var(--card-2);overflow:hidden;border:1px solid var(--line);}
-.progress-fill{height:100%;background:var(--brand);border-radius:999px;transition:width .25s;}
-
-/* ============ 错题本 ============ */
-.wrong-item{
-  border:1px solid var(--line);border-radius:var(--radius-sm);
-  padding:13px;background:var(--card);margin-bottom:10px;
+.study-progress,.progress-row{margin-bottom:12px;}
+.study-progress:last-child,.progress-row:last-child{margin-bottom:0;}
+.study-progress .p-top,.progress-row .p-top{
+  display:flex;justify-content:space-between;gap:10px;font-size:13.5px;margin-bottom:6px;
 }
-.wrong-item .w-top{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;}
-.wrong-item .w-q{font-size:14px;line-height:1.6;}
-.wrong-item .w-act{display:flex;gap:8px;margin-top:10px;}
+.p-top .p-val{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;}
+.progress-track{height:8px;border-radius:999px;background:var(--card-2);overflow:hidden;border:1px solid var(--line);}
+.progress-fill{height:100%;background:var(--brand);border-radius:999px;transition:width .25s;}
+.progress-fill.warn{background:var(--warn);}
+#slotProgress{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line);}
+
+.wrong-item{
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;background:var(--card);margin-bottom:10px;box-shadow:var(--shadow);
+}
+.wrong-item .w-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap;}
+.wrong-item .w-q{font-size:14.5px;font-weight:550;line-height:1.55;overflow-wrap:anywhere;}
+.wrong-item .w-act{display:flex;gap:8px;margin-top:11px;}
 .wrong-item .w-act button{
   flex:1;padding:9px;border-radius:var(--radius-sm);border:1px solid var(--line);
-  font-size:13px;background:var(--card-2);
+  font-size:13.5px;font-weight:550;background:var(--card-2);
 }
-.wrong-item .w-act .w-redo{border-color:var(--brand);color:var(--brand-text);font-weight:500;}
+.wrong-item .w-act .w-redo{border-color:var(--brand);color:var(--brand-text);background:var(--brand-soft);}
 
 /* ============ 我的 / 设置 ============ */
-.field{margin-bottom:16px;}
+.field{margin-bottom:14px;}
 .field:last-child{margin-bottom:0;}
-.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px;}
-.field input[type=date],.field input[type=number],.field select{
-  width:100%;padding:12px;border-radius:var(--radius-sm);
-  border:1px solid var(--line);background:var(--card-2);appearance:none;
+.field label{display:block;font-size:13px;font-weight:550;color:var(--muted);margin-bottom:6px;}
+.field input[type=date],.field input[type=number],.field input[type=text],.field select{
+  width:100%;padding:11px 12px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--card-2);
 }
-.field .tip{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;}
-
+.field .tip{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5;}
 .about{font-size:13px;color:var(--muted);line-height:1.7;}
 .about b{color:var(--text);}
+.about a{color:var(--brand-text);}
+.profile-id{font-size:12px;color:var(--muted);overflow-wrap:anywhere;font-family:var(--mono);}
+.profile-btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.profile-btn-row .favorite-btn{margin:0;}
+#installGuide h3{font-size:14.5px;margin:14px 0 6px;}
+#installGuide ol{padding-inline-start:1.4em;line-height:1.75;font-size:13.5px;color:var(--muted);}
+#installGuide summary{cursor:pointer;padding:8px 0;font-size:14px;font-weight:600;}
+#installGuide a{overflow-wrap:anywhere;}
 
-/* ============ 底部导航 ============ */
+/* ============ 底部导航与提示条 ============ */
 .navbar{
-  position:fixed;left:0;right:0;bottom:0;z-index:30;
-  display:flex;background:var(--card);
+  position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:30;
+  width:100%;max-width:960px;display:flex;
+  background:color-mix(in srgb,var(--card) 94%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom);
 }
 .navbar button{
-  flex:1;height:var(--nav-h);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:11px;color:var(--muted);
+  flex:1;min-width:0;height:var(--nav-h);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:11px;font-weight:500;color:var(--muted);
+  transition:color .15s,background .15s;
 }
-.navbar button.active{color:var(--brand-text);font-weight:600;}
-.navbar .n-ico{font-size:19px;line-height:1;}
+.navbar button.active{color:var(--brand-text);background:var(--brand-soft);font-weight:650;}
+.navbar .n-ico{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;}
+.navbar .n-ico svg{width:20px;height:20px;}
 
-/* ============ 提示条 ============ */
 .toast{
-  position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px);
+  position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px);
   transform:translateX(-50%) translateY(10px);
   background:var(--text);color:var(--bg);
-  padding:10px 18px;border-radius:999px;font-size:13px;
+  padding:9px 18px;border-radius:999px;font-size:13px;font-weight:550;
   opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:40;
-  max-width:80vw;text-align:center;
+  max-width:84vw;text-align:center;box-shadow:var(--shadow-float);
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
-/* 阅读与交互适配 */
-html{color-scheme:light dark;}
-button,input,select{touch-action:manipulation;}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{
-  outline:3px solid var(--brand);outline-offset:4px;
-}
-button:disabled{cursor:default;}
-.page{max-width:960px;margin:0 auto;}
-.card,.kpi,.countdown{min-width:0;}
-.q-head{gap:12px;flex-wrap:wrap;}
-.q-text,.prob-sec p,.w-q{overflow-wrap:anywhere;}
-.appbar{padding-left:max(20px,calc((100vw - 920px)/2));}
-.appbar h1{font-size:21px;font-weight:700;}
-.countdown{position:relative;padding:24px;border-color:var(--line);}
-.countdown .cd-num{font-size:48px;margin:8px 0;}
-.countdown .cd-date{font-size:13px;}
-.countdown .cd-settings{position:absolute;right:20px;top:20px;font-size:13px;
-  color:var(--brand-text);padding:6px 12px;border:1px solid var(--brand);border-radius:999px;}
-.install-home{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.apk-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;background:var(--brand);color:var(--brand-on);font-weight:600;text-decoration:none}
-.install-home button{min-height:44px;margin:0}
-#installGuide ol{padding-inline-start:1.5em;line-height:1.7}
-#installGuide summary{cursor:pointer;padding:8px 0}
-#installGuide a{overflow-wrap:anywhere}
-.home-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0;}
-.home-actions .btn{margin:0;}
-.section-heading{margin:24px 0 12px;font-size:18px;}
-.study-progress{margin-top:18px;}
-.study-progress .p-top{font-size:13px;margin-bottom:8px;display:flex;justify-content:space-between;gap:12px;}
-.navbar{left:50%;transform:translateX(-50%);width:100%;max-width:960px;}
-.navbar button{min-width:0;}
-.navbar button.active{background:var(--brand-soft);}
-.about a{color:var(--brand-text);}
-.resource-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;}
-.resource-link{display:block;padding:18px;border:1px solid var(--line);border-radius:var(--radius);
-  color:var(--text);background:var(--card-2);text-decoration:none;}
-.resource-link strong{display:block;color:var(--brand-text);margin-bottom:6px;font-size:16px;}
-.resource-link span{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere;}
-.resource-link:hover{border-color:var(--brand);}
-.resource-intro{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.8;}
-.resource-steps{padding-left:22px;font-size:14px;line-height:1.8;margin-bottom:0;}
-.resource-steps li+li{margin-top:10px;}
-.practice-source{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
-.practice-source p{margin:0;font-size:13px;color:var(--muted);}
-.practice-source button{padding:9px 14px;background:var(--brand-soft);color:var(--brand-text);border-radius:var(--radius-sm);font-size:14px;}
-.bank-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
-.bank-filters .field{margin:0;min-width:0;}
-.bank-filters input,.bank-filters select{width:100%;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card-2);}
-.bank-result{display:block;text-align:left;width:100%;margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);}
-.bank-result .slot-badge,.slot-badge{display:inline-block;background:var(--brand-soft);color:var(--brand-text);padding:2px 6px;border-radius:4px;font-size:12px;margin:0 4px 0 0;vertical-align:middle;}
-.answer-box .a-exp{white-space:pre-wrap;}
-.bank-result strong{display:block;font-size:15px;overflow-wrap:anywhere;}
-.bank-result span{display:block;font-size:12px;color:var(--muted);margin-top:6px;}
-.code-block.wrap{white-space:pre-wrap;overflow-wrap:anywhere;}
-@media(max-width:600px){.code-block{white-space:pre-wrap;overflow-wrap:anywhere;}.code-block.nowrap{white-space:pre;}}
-.profile-bar[hidden]{display:none}
-.profile-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;}
-.profile-bar button,.favorite-btn{padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--brand-text);background:var(--card-2);}
-.profile-bar span{overflow-wrap:anywhere;}
-.profile-id{font-size:12px;color:var(--muted);overflow-wrap:anywhere;}
-.field input[type=text]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card-2);}
-.favorite-btn{margin:6px 0 12px;font-size:14px;}
-.study-panel label{display:block;margin:16px 0 6px;font-size:14px;font-weight:600;}
-.study-panel textarea,.study-panel select,.study-panel input,#paperPanel input{max-width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card-2);color:inherit;font:inherit;}
-.study-panel textarea,.study-panel input{display:block;width:100%;box-sizing:border-box;}
-.study-panel textarea{resize:vertical;line-height:1.5;}
-#studyCode{font-family:ui-monospace,monospace;tab-size:4;}
-#sampleRunnerMount pre{white-space:pre-wrap;overflow-wrap:anywhere;}
-#todayReview p{margin:8px 0;}
-#paperPanel .goal-line{gap:8px;flex-wrap:wrap;}
-#paperPanel a{color:var(--brand-text);}
+/* ============ 悬停、响应式与无障碍 ============ */
 @media (hover:hover){
-  .btn:hover,.chip:hover,.assess-btn:hover,.opt:not(:disabled):hover{filter:brightness(.96);}
+  .kbd-hint{display:inline;}
+  .btn:not(:disabled):hover{background:var(--brand-hover);}
+  .btn.ghost:not(:disabled):hover{background:var(--card-2);border-color:color-mix(in srgb,var(--brand) 40%,var(--line));}
+  .btn.danger:not(:disabled):hover{background:color-mix(in srgb,var(--bad) 8%,var(--card));}
+  .release-links a:hover,.paper-q-btn:not(:disabled):hover,.bank-result:hover,.resource-link:hover,.weak-row:hover,.copy-button:hover,.btn-tool:not(:disabled):hover{
+    border-color:var(--brand);
+  }
+  .chip:not(.active):hover,.assess-btn:hover,.opt:not(:disabled):hover,.favorite-btn:hover{
+    border-color:color-mix(in srgb,var(--brand) 55%,var(--line));
+    background:color-mix(in srgb,var(--brand-soft) 55%,var(--card));
+  }
+}
+@media (pointer:coarse){
+  .copy-button,.btn-tool,.favorite-btn{min-block-size:38px;}
 }
 @media (min-width:720px){
-  .page{padding:28px 20px 40px;}
-  .kpi-row{grid-template-columns:repeat(4,minmax(0,1fr));}
-  .kpi{padding:20px;}
-  .kpi .k-value{font-size:30px;}
-  .card{padding:24px;}
-  .prob-sec p{font-size:16px;}
-  .prob-title{font-size:24px;}
-  .prob-sec{margin-top:24px;}
-  .navbar{bottom:12px;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);}
+  body{padding-bottom:calc(var(--nav-h) + 34px);}
+  .appbar-inner{padding:11px 20px;}
+  .appbar h1{font-size:21px;}
+  .page{padding:22px 20px 36px;}
+  .card{padding:22px;}
+  .countdown{padding:26px;}
+  .countdown .cd-num{font-size:50px;}
+  .kpi-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+  .kpi{padding:18px;}
+  .kpi .k-value{font-size:28px;}
+  .home-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+  .oj-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  #page-bank .bank-filters{grid-template-columns:1.6fr repeat(4,minmax(0,1fr));}
+  .prob-title{font-size:23px;}
+  .prob-sec p{font-size:15.5px;}
+  .navbar{
+    bottom:12px;width:calc(100% - 32px);max-width:720px;
+    border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    box-shadow:var(--shadow-float);padding-bottom:0;
+  }
   .navbar button{font-size:12px;}
 }
 @media (max-width:380px){
+  .appbar-inner{padding:8px 10px;}
+  .appbar h1{font-size:17px;}
+  .release-links a{padding:0 6px;font-size:12px;min-height:32px;}
   .home-actions{grid-template-columns:1fr;}
-  .countdown .cd-settings{right:12px;top:16px;}
+  .countdown .cd-settings{right:12px;top:14px;}
 }
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important;}}
 </style>
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#145644">
 </head>
 <body>
 
 <header class="appbar">
-  <div class="bar-row">
-    <h1 id="barTitle">备考总览</h1>
-    <nav class="release-links" aria-label="下载安装包">
-      <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.1.0/CSP-helper-Windows-v1.1-Setup.exe">Windows 安装包</a>
-      <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.0.0/CSP-helper-v1.0.apk">安卓 APK</a>
-    </nav>
+  <div class="appbar-inner">
+    <div class="bar-row">
+      <h1 id="barTitle">备考总览</h1>
+      <nav class="release-links" aria-label="下载安装包">
+        <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.1.0/CSP-helper-Windows-v1.1-Setup.exe">Windows 安装包</a>
+        <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.0.0/CSP-helper-v1.0.apk">安卓 APK</a>
+      </nav>
+    </div>
+    <div class="sub" id="barSub">CCF CSP 计算机软件能力认证</div>
+    <div class="profile-bar"><span id="activeProfileName">正在读取学习档案…</span><button type="button" onclick="go('me')">切换档案</button></div>
   </div>
-  <div class="sub" id="barSub">CCF CSP 计算机软件能力认证</div>
-  <div class="profile-bar"><span id="activeProfileName">正在读取学习档案…</span><button onclick="go('me')">切换档案</button></div>
 </header>
-<div class="card" id="storageWarning" role="alert" hidden style="margin:16px;">
+
+<div class="card" id="storageWarning" role="alert" hidden style="max-width:920px;margin:14px auto;">
   <span id="storageWarningText">本地记录无法读取，已暂停保存，避免覆盖原记录。</span>
-  <button class="btn ghost" onclick="go('me')">管理学习记录</button>
-  <button class="btn ghost" onclick="if(canEdit() && saveDB()) toast('当前档案已保存')">重试保存当前档案</button>
-  <button class="btn ghost" onclick="if(!profileDirty || confirm('当前有未保存的改动，重新读取会丢弃这些改动。建议先导出备份，确定继续吗？')) location.reload()">重新读取档案</button>
+  <button type="button" class="btn ghost" onclick="go('me')">管理学习记录</button>
+  <button type="button" class="btn ghost" onclick="if(canEdit() && saveDB()) toast('当前档案已保存')">重试保存当前档案</button>
+  <button type="button" class="btn ghost" onclick="if(!profileDirty || confirm('当前有未保存的改动，重新读取会丢弃这些改动。建议先导出备份，确定继续吗？')) location.reload()">重新读取档案</button>
 </div>
 
+<main id="mainContent">
 <!-- ============ 首页 ============ -->
 <section class="page active" id="page-home">
-  <div class="install-home"><span id="installHome"><button class="favorite-btn" type="button" id="installFromHome">添加网页到主屏幕</button></span></div>
-  <div class="card" id="firstLesson" hidden><h2 class="card-title">从第一道题开始</h2><p>先读题、写草稿，再运行样例。自评后可以看参考解法。</p><button class="btn" onclick="startPractice()">开始第一组练习</button></div>
-  <aside style="margin-bottom:12px" class="card backup-banner" aria-label="档案备份">
-    <strong>学习记录只保存在当前浏览器</strong>
-    <p class="about" id="backupStatus"></p>
-    <button class="favorite-btn" onclick="document.getElementById('btnExport').click()">导出当前档案</button>
-  </aside>
+  <div class="home-top-tools">
+    <div class="install-home"><span id="installHome"><button class="favorite-btn" type="button" id="installFromHome">添加网页到主屏幕</button></span></div>
+    <div class="card" id="firstLesson" hidden>
+      <h2 class="card-title">从第一道题开始</h2>
+      <p class="about" style="margin:0">先读题、写 C++14 草稿并做常见坑点自检，自评后可以对照思路和参考代码。</p>
+      <button type="button" class="btn" onclick="startPractice()">开始第一组练习</button>
+    </div>
+    <aside id="backupBanner" class="backup-strip" aria-label="档案备份">
+      <div class="backup-strip-copy">
+        <strong>学习记录只保存在当前浏览器</strong>
+        <p class="about" id="backupStatus"></p>
+      </div>
+      <button type="button" class="favorite-btn" onclick="document.getElementById('btnExport').click()">导出当前档案</button>
+    </aside>
+  </div>
+
   <div class="countdown">
-    <button class="cd-settings" onclick="go('me')">设置考试</button>
+    <button type="button" class="cd-settings" onclick="go('me')">设置考试</button>
     <div class="cd-label">距离目标考试还有</div>
     <div class="cd-num"><span id="cdDays">--</span><small>天</small></div>
     <div class="cd-date" id="cdDate">未设置考试日期，去「我的」里设置</div>
@@ -455,73 +954,87 @@ button:disabled{cursor:default;}
     </div>
   </div>
 
-  <div class="card" style="margin-top:12px">
-    <h2 class="card-title" id="dailyTitle">今日三题</h2>
-    <p class="about" id="dailyStatus"></p>
-    <div id="todayReview"></div>
-    <button id="startDaily" class="btn" onclick="startReview('daily')">开始今日练习</button>
-    <button class="favorite-btn" id="replaceDaily" onclick="replaceDailyPlan()">换一批</button>
-    <button class="btn ghost" id="resumeOtherReview" hidden onclick="startReview(DB.reviewQueue.mode)"></button>
-  </div>
-  <div class="home-actions">
-    <button id="startPractice" class="btn" onclick="startPractice()">开始真题练习 →</button>
-    <button class="btn ghost" onclick="go('choice')">练习基础选择题</button>
-  </div>
-  <div class="card">
-    <h2 class="card-title">历年试卷与评测</h2>
-    <p class="resource-intro">官方模拟按报名安排兑换试卷。未报名也可以在下方打开公开整套试卷。</p>
-    <button class="btn ghost" onclick="go('official')" style="margin-top:0">打开官方资源入口 →</button>
-  </div>
-  <div class="card" id="paperPanel"></div>
-  <div class="card">
-    <h2 class="card-title">题库进度 <span class="hint" id="bankSize"></span></h2>
-    <div id="bankProgress"></div>
-    <button class="btn ghost" onclick="go('bank')">浏览题库 · 查找指定题目</button>
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">
+      <span id="dailyTitle">今日三题</span>
+      <span class="hint" id="dailyStatus"></span>
+    </div>
+    <div class="daily-list" id="todayReview"></div>
+    <div class="daily-actions">
+      <button type="button" id="startDaily" class="btn" onclick="startReview('daily')">开始今日练习</button>
+      <button type="button" class="favorite-btn" id="replaceDaily" onclick="replaceDailyPlan()">换一批</button>
+    </div>
+    <button type="button" class="btn ghost" id="resumeOtherReview" hidden onclick="startReview(DB.reviewQueue.mode)"></button>
   </div>
 
-  <div class="card" style="margin-top:12px;">
-    <h2 class="card-title">个人目标参考 <span class="hint" id="goalHint"></span></h2>
-    <div id="scoreProgress"></div>
-    <div id="goalList"></div>
-    <div class="tip" style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6;">
-      目标分由自己设定，练习数量不能折算为考试成绩。以下为原站配置的专业达标参考，具体认定以所在学校或项目要求为准。
+  <div class="home-actions">
+    <button type="button" id="startPractice" class="btn" onclick="startPractice()">开始真题练习 →</button>
+    <button type="button" class="btn ghost" onclick="go('choice')">练习基础选择题</button>
+  </div>
+
+  <div class="card" id="paperPanel"></div>
+
+  <div class="home-grid">
+    <div class="card">
+      <h2 class="card-title">题库进度 <span class="hint" id="bankSize"></span></h2>
+      <div id="bankProgress"></div>
+      <button type="button" class="btn ghost" onclick="go('bank')">浏览题库 · 查找指定题目</button>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">个人目标参考 <span class="hint" id="goalHint"></span></h2>
+      <div id="scoreProgress"></div>
+      <div id="goalList"></div>
+      <div class="tip" style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6;">
+        目标分由自己设定，练习数量不能折算为考试成绩。以下为原站配置的专业达标参考，具体认定以所在学校或项目要求为准。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">还没把握的知识点</h2>
+      <div id="weakList"></div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">历年试卷与评测</h2>
+      <p class="resource-intro">官方模拟按报名安排兑换试卷。未报名也可以在上方选择公开整套试卷进行 4 小时模拟。</p>
+      <button type="button" class="btn ghost" onclick="go('official')" style="margin-top:0">打开官方资源入口 →</button>
     </div>
   </div>
-
-  <div class="card">
-    <h2 class="card-title">还没把握的知识点</h2>
-    <div id="weakList"></div>
-  </div>
-
 </section>
 
 <!-- ============ 刷题 ============ -->
 <section class="page" id="page-practice">
   <div class="practice-source">
     <p id="practiceBankInfo"></p>
-    <button onclick="go('bank')">查找题目</button>
-    <button onclick="practiceNew()">练习扩展题目</button>
-    <button onclick="go('official')">更多真题 · 官方在线评测 ↗</button>
+    <div class="practice-source-btns">
+      <button type="button" onclick="openStlDialog()">C++ / STL 速查</button>
+      <button type="button" onclick="go('bank')">查找题目</button>
+      <button type="button" onclick="practiceNew()">练习扩展题目</button>
+      <button type="button" onclick="go('official')">官方在线评测 ↗</button>
+    </div>
   </div>
   <div class="chips" id="catChips"></div>
   <div id="practiceBody"></div>
 </section>
 
-<!-- ============ 官方资源 ============ -->
+<!-- ============ 题库目录 ============ -->
 <section class="page" id="page-bank">
   <div class="card">
     <h2 class="card-title">题库目录</h2>
     <div class="bank-filters">
-      <div class="field"><label for="bankQuery">题名、年份、题号或关键词</label><input type="search" id="bankQuery" placeholder="例如 202403、归一化、前缀和"></div>
+      <div class="field"><label for="bankQuery">题名、年份、题号或关键词</label><input type="search" id="bankQuery" placeholder="例如 202406、归一化、前缀和"></div>
       <div class="field"><label for="bankType">题目类型</label><select id="bankType"><option value="all">全部题目</option><option value="program">编程题</option><option value="t1">历届第一题（T1）</option><option value="t2">历届第二题（T2）</option><option value="t3">历届第三题（T3）</option><option value="t4">历届第四题（T4）</option><option value="t5">历届第五题（T5）</option><option value="choice">选择题</option></select></div>
+      <div class="field"><label for="bankCat">考点分类</label><select id="bankCat"><option value="all">全部考点</option></select></div>
       <div class="field"><label for="bankOrder">题目排序</label><select id="bankOrder"><option value="original">收录顺序</option><option value="slot">题位从低到高，同题位近期优先</option></select></div>
-      <div class="field"><label for="bankStatus">练习状态</label><select id="bankStatus"><option value="all">全部状态</option><option value="new">未做过</option><option value="wrong">待复习</option><option value="done">已做过</option><option value="favorite">已收藏</option></select></div>
+      <div class="field"><label for="bankStatus">练习状态</label><select id="bankStatus"><option value="all">全部状态</option><option value="new">未做过</option><option value="wrong">待复习</option><option value="done">已做过</option><option value="ac">已记 OJ 通过</option><option value="favorite">已收藏</option></select></div>
     </div>
     <p class="about" id="bankResultCount" role="status" aria-live="polite"></p>
     <div id="bankResults"></div>
   </div>
 </section>
 
+<!-- ============ 官方资源 ============ -->
 <section class="page" id="page-official">
   <div class="card">
     <h2 class="card-title">官方题库与账号</h2>
@@ -551,8 +1064,8 @@ button:disabled{cursor:default;}
       <li>按官方当前开放安排选择试卷。根据官方使用答疑，报名成功的考生可在报名系统个人中心获取兑换码，用于兑换往期真题模拟试卷。可用试卷与开放时间以官网为准。</li>
       <li>进入试卷查看题目，选择语言并提交代码，评测结果在官方系统内查看。</li>
     </ol>
-    <p class="resource-intro" style="margin:16px 0 0">官方练习记录保存在官方系统。本站首页和错题本统计本站内的练习记录。</p>
-    <button class="btn ghost" onclick="go('home');document.getElementById('paperPanel').scrollIntoView()">还没有兑换码？打开公开整套模拟</button>
+    <p class="resource-intro" style="margin:14px 0 0">官方练习记录保存在官方系统。本站首页和错题本统计本站内的练习记录。</p>
+    <button type="button" class="btn ghost" onclick="go('home');document.getElementById('paperPanel').scrollIntoView()">还没有兑换码？打开公开整套模拟</button>
   </div>
   <div class="card">
     <h2 class="card-title">使用帮助</h2>
@@ -564,9 +1077,9 @@ button:disabled{cursor:default;}
         <strong>官方系统使用答疑 ↗</strong><span>账号登录、真题练习及模拟系统说明</span>
       </a>
     </div>
-    <p class="resource-intro" style="margin:16px 0 0">入口核验于 2026 年 11 月 16 日。遇到维护或开放时间调整，可从 CSP 官网查看最新通知。</p>
+    <p class="resource-intro" style="margin:14px 0 0">入口核验于 2026 年 11 月 16 日。遇到维护或开放时间调整，可从 CSP 官网查看最新通知。</p>
   </div>
-  <button class="btn ghost" onclick="go('practice')">返回本站真题练习</button>
+  <button type="button" class="btn ghost" onclick="go('practice')">返回本站真题练习</button>
 </section>
 
 <!-- ============ 基础选择题 ============ -->
@@ -574,9 +1087,9 @@ button:disabled{cursor:default;}
   <div class="card" style="margin-bottom:12px">
     <h2 class="card-title">到期复习 <span class="hint">本站自编选择题</span></h2>
     <p class="about" id="choiceReviewInfo"></p>
-    <button class="btn ghost" id="startSpaced" onclick="startReview('spaced')">开始到期复习</button>
+    <button type="button" class="btn ghost" id="startSpaced" onclick="startReview('spaced')">开始到期复习</button>
   </div>
-  <div class="practice-source"><button onclick="go('bank')">查找题目</button></div>
+  <div class="practice-source"><button type="button" onclick="go('bank')">查找题目</button></div>
   <div class="chips" id="choiceChips"></div>
   <div id="choiceBody"></div>
 </section>
@@ -588,7 +1101,7 @@ button:disabled{cursor:default;}
     <div class="about">自评「有思路但没做出来」「完全不会」及答错的选择题会自动收进这里。弄懂之后可以点「已掌握」把它移出。</div>
   </div>
   <div id="wrongBody"></div>
-  <button class="btn" id="startWrong" onclick="startReview('wrong')">整组重做错题</button>
+  <button type="button" class="btn" id="startWrong" onclick="startReview('wrong')">整组重做错题</button>
 </section>
 
 <!-- ============ 统计 ============ -->
@@ -620,10 +1133,12 @@ button:disabled{cursor:default;}
     </div>
     <p id="historyInfo" class="about" role="status"></p>
     <div id="historyBody"></div>
-    <div class="practice-source">
-      <button id="historyPrev" onclick="changeHistoryPage(-1)">上一页</button>
-      <button id="historyNext" onclick="changeHistoryPage(1)">下一页</button>
-      <button id="historyLast" onclick="changeHistoryPage(Infinity)">末页</button>
+    <div class="practice-source" style="margin-top:12px;margin-bottom:0">
+      <div class="practice-source-btns">
+        <button type="button" id="historyPrev" onclick="changeHistoryPage(-1)">上一页</button>
+        <button type="button" id="historyNext" onclick="changeHistoryPage(1)">下一页</button>
+        <button type="button" id="historyLast" onclick="changeHistoryPage(Infinity)">末页</button>
+      </div>
     </div>
   </div>
 </section>
@@ -637,7 +1152,7 @@ button:disabled{cursor:default;}
     <h3>添加网页到主屏幕</h3>
     <p class="about">通过浏览器把练习入口放到手机主屏幕，以后点「CSP 练习」图标就能打开。</p>
     <button type="button" id="installNative" class="btn" hidden>立即安装到此设备</button>
-    <p id="installStatus" role="status"></p>
+    <p id="installStatus" class="about" role="status"></p>
     <div id="installSteps">
       <details id="androidSteps" open><summary>安卓手机安装步骤</summary>
         <ol><li>用手机 Chrome 打开本站。如果在微信或 QQ 里，先点右上角「…」选择「在浏览器打开」，也可以把下面的网址复制到 Chrome。</li>
@@ -647,28 +1162,36 @@ button:disabled{cursor:default;}
       </details>
       <details id="iosSteps"><summary>iPhone 安装步骤</summary><p class="about">在 Safari 打开本站，点「分享」→「添加到主屏幕」→「添加」。</p></details>
     </div>
-    <p id="offlineState" role="status">离线题库需先通过 HTTPS 或 localhost 打开。运行 Python 样例与外部 OJ 需要联网。</p>
+    <p id="offlineState" class="about" role="status">离线题库需先通过 HTTPS 或 localhost 打开。外部 OJ 评测需要联网。</p>
   </div>
+
   <div class="card">
     <h2 class="card-title">本地学习档案</h2>
     <p class="about">每个档案独立保存答题、错题、收藏和学习进度。同一浏览器内可切换使用，换设备请导出、导入备份。档案不设密码，共用设备的人可以切换查看。</p>
     <div class="field"><label for="profileSelect">当前档案</label><select id="profileSelect"></select></div>
     <p class="profile-id" id="profileId"></p>
     <div class="field"><label for="renameInput">当前档案名称</label><input type="text" id="renameInput" maxlength="40"></div>
-    <button class="favorite-btn" id="renameProfile">保存名称</button>
-    <button class="favorite-btn" id="deleteProfile">删除当前档案</button>
+    <div class="profile-btn-row">
+      <button type="button" class="favorite-btn" id="renameProfile">保存名称</button>
+      <button type="button" class="favorite-btn" id="deleteProfile">删除当前档案</button>
+    </div>
     <div class="field"><label for="profileName">新档案名称</label><input type="text" id="profileName" maxlength="40" placeholder="例如 小明"></div>
-    <button class="btn" id="btnCreateProfile">创建并切换档案</button>
-    <button class="btn ghost" onclick="showFavorites()">查看我的收藏</button>
+    <button type="button" class="btn" id="btnCreateProfile">创建并切换档案</button>
+    <button type="button" class="btn ghost" onclick="showFavorites()">查看我的收藏</button>
     <p class="about" id="profileNotice" role="status"></p>
   </div>
+
   <div class="card">
-    <h2 class="card-title">CSP 官方账号</h2>
-    <div class="about">前往官方页面登录、注册或进入模拟题库。</div>
-    <button class="btn ghost" onclick="go('official')">官方题库与账号入口 ↗</button>
-  </div>
-  <div class="card">
-    <h2 class="card-title">考试设置</h2>
+    <h2 class="card-title">外观与考试设置</h2>
+    <div class="field">
+      <label for="themeSelect">界面主题</label>
+      <select id="themeSelect">
+        <option value="system">跟随系统</option>
+        <option value="light">浅色模式</option>
+        <option value="dark">深色模式</option>
+      </select>
+      <div class="tip">默认跟随操作系统配色，也可手动固定浅色或深色主题。</div>
+    </div>
     <div class="field">
       <label for="examDate">下次考试日期</label>
       <input type="date" id="examDate">
@@ -691,24 +1214,28 @@ button:disabled{cursor:default;}
   </div>
 
   <div class="card">
+    <h2 class="card-title">CSP 官方账号</h2>
+    <div class="about">前往官方页面登录、注册或进入模拟题库。</div>
+    <button type="button" class="btn ghost" onclick="go('official')">官方题库与账号入口 ↗</button>
+  </div>
+
+  <div class="card">
     <h2 class="card-title">当前档案的数据管理</h2>
     <div class="about" style="margin-bottom:12px;">备份、导入和清空仅针对当前档案。数据保存在当前浏览器，建议定期导出备份。</div>
-    <button class="btn ghost" id="btnExport" style="margin-top:0;">导出备份</button>
-    <button class="btn ghost" id="btnImport">导入备份</button>
+    <button type="button" class="btn ghost" id="btnExport" style="margin-top:0;">导出备份</button>
+    <button type="button" class="btn ghost" id="btnImport">导入备份</button>
     <input type="file" id="fileInput" accept="application/json" style="display:none">
-    <button class="btn danger" id="btnReset">清空当前档案的学习数据</button>
+    <button type="button" class="btn danger" id="btnReset">清空当前档案的学习数据</button>
   </div>
 
   <div class="card">
     <h2 class="card-title">怎么用这个 App</h2>
     <div class="about">
-      <b>题库来源：</b>本站收录 <span id="programBankCount"></span> 道 CSP 编程真题练习，基础选择题为本站自编。新增编程题提供题意整理、本站编写的练习样例和参考代码，可查看题意核对来源。更多真题可通过「官方题库与账号入口」前往官方模拟系统练习。<br>
-      <b>怎么做题：</b>先读题，自己在草稿纸上想清楚思路并动手写代码；<br>
-      然后诚实地自评三档——<b>会做</b> / <b>有思路但没做出来</b> / <b>完全不会</b>；<br>
-      再点开「思路 + 参考代码（C++）」对照，看看差在哪里。<br>
-      <b>记什么：</b>自评记录当时的想法。提交代码后，可以手动登记 OJ 结果；首页统计最近一次登记为通过的题数。<br>
-      <b>基础选择题：</b>底部「选择」页里是 C++ 语法、计算机基础、CSP 常识的单选题，点选项后会立刻自动判分并给解析；答错的题同样进错题本。<br>
-      <b>在线评测：</b>通过官方模拟考试系统提交代码并查看得分。
+      <b>题库来源：</b>本站专注 <b>C++14</b> 备考，收录 <span id="programBankCount"></span> 道 CSP 编程真题练习，基础选择题为本站自编。每道编程题均提供题意摘要、可一键复制的练习样例与带语法高亮的 C++14 参考代码。<br>
+      <b>怎么做题：</b>先读题并在代码区写 C++ 草稿（可一键插入常用模板、运行「C++ 常见坑点自检」、随时打开「C++ / STL 速查」）；<br>
+      再诚实地自评三档——<b>会做</b> / <b>有思路但没做出来</b> / <b>完全不会</b>，对照思路与 C++14 参考代码复盘。<br>
+      <b>在线评测：</b>点「复制代码并去 OJ ↗」前往曙梦 OJ 或官方模拟系统提交（Windows 离线版也可直接切到内置「洛谷评测」页签），拿到结果后手动登记 OJ 判定。<br>
+      <b>基础选择题：</b>底部「选择」页里是 C++ 语法、计算机基础、CSP 常识的单选题（电脑端支持键盘 A-D / 1-4 作答、Enter 下一题），答错自动进入错题本。
     </div>
   </div>
 
@@ -716,29 +1243,115 @@ button:disabled{cursor:default;}
     <h2 class="card-title">关于 CCF CSP</h2>
     <div class="about">
       <b>形式：</b>4 小时，5 道编程题，每题 100 分，满分 500 分。<br>
-      <b>内容：</b>用 C/C++/Java/Python 解题，考点包括模拟、枚举、贪心、二分、动态规划、图论、字符串等。<br>
+      <b>内容：</b>推荐用 C++14 解题，考点包括模拟、枚举、贪心、二分、动态规划、图论、数据结构、字符串与数学等。<br>
       <b>难度：</b>远高于计算机二级，接近程序设计竞赛入门水平。<br>
       <b>成绩使用：</b>用于升学、课程或招聘时，请查看接收单位当年的成绩使用期限和认定要求。<br>
       <b>官网：</b><a href="https://www.cspro.org/" target="_blank" rel="noopener noreferrer">CCF CSP 认证官网</a>。
     </div>
   </div>
 </section>
+</main>
+
+<dialog id="stlDialog" class="stl-dialog" closedby="any" aria-labelledby="stlDialogTitle">
+  <div class="stl-dialog-head">
+    <h1 id="stlDialogTitle">C++14 / STL 备考速查</h1>
+    <form method="dialog"><button type="submit" class="btn-tool" autofocus>关闭</button></form>
+  </div>
+  <div class="stl-dialog-body">
+    <section class="stl-sec">
+      <h2>数据范围与时间复杂度对照（1s 约 10⁸ 次运算）</h2>
+      <table class="stl-table">
+        <thead><tr><th scope="col">数据规模 n</th><th scope="col">可接受复杂度</th><th scope="col">常见 CSP 考点</th></tr></thead>
+        <tbody>
+          <tr><td><code>n ≤ 20</code></td><td><code>O(2ⁿ)</code> / <code>O(n·2ⁿ)</code></td><td>DFS 爆搜、状压 DP</td></tr>
+          <tr><td><code>n ≤ 500</code></td><td><code>O(n³)</code></td><td>Floyd、区间 DP、矩阵乘法</td></tr>
+          <tr><td><code>n ≤ 3000</code></td><td><code>O(n²)</code></td><td>二维前缀和、基础 DP、朴素枚举</td></tr>
+          <tr><td><code>n ≤ 10⁵ ~ 5×10⁵</code></td><td><code>O(n log n)</code></td><td>排序、二分、Dijkstra、优先队列、线段树</td></tr>
+          <tr><td><code>n ≥ 10⁶</code></td><td><code>O(n)</code> / <code>O(1)</code></td><td>双指针、单调栈、前缀差分、数学公式</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="stl-sec">
+      <h2>高频 STL 容器与写法</h2>
+      <div class="stl-grid">
+        <div class="stl-card">
+          <h3>vector &amp; 排序去重</h3>
+          <pre>sort(v.begin(), v.end());
+// 降序或自定义（必须严格弱序 &lt;）
+sort(v.begin(), v.end(), [](const Node &amp;a, const Node &amp;b){
+    return a.x != b.x ? a.x &lt; b.x : a.y &gt; b.y;
+});
+// 排序后去重
+v.erase(unique(v.begin(), v.end()), v.end());</pre>
+        </div>
+        <div class="stl-card">
+          <h3>二分查找 lower_bound</h3>
+          <pre>// 首个 &gt;= x 的下标（需先升序）
+int i = lower_bound(a.begin(), a.end(), x) - a.begin();
+// 首个 &gt; x 的下标
+int j = upper_bound(a.begin(), a.end(), x) - a.begin();
+// x 的出现次数 = j - i</pre>
+        </div>
+        <div class="stl-card">
+          <h3>map / set / priority_queue</h3>
+          <pre>unordered_map&lt;string, int&gt; mp; // 均摊 O(1)
+map&lt;int, int&gt; ord;             // 有序 O(log n)
+// 小根堆（Dijkstra 必备）
+priority_queue&lt;pair&lt;long long,int&gt;,
+  vector&lt;pair&lt;long long,int&gt;&gt;,
+  greater&lt;pair&lt;long long,int&gt;&gt;&gt; pq;</pre>
+        </div>
+        <div class="stl-card">
+          <h3>string &amp; 整行分词（T3 常用）</h3>
+          <pre>cin &gt;&gt; n &gt;&gt; ws; // 吃掉行尾换行
+string s;
+getline(cin, s);
+istringstream iss(s);
+string w;
+while (iss &gt;&gt; w) { /* 逐词处理 */ }
+// 子串：s.substr(pos, len)   查找：s.find("ab") != string::npos</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="stl-sec">
+      <h2>CSP 高频防坑清单</h2>
+      <div class="stl-grid">
+        <div class="stl-card">
+          <h3>输入输出与小数格式</h3>
+          <pre>ios::sync_with_stdio(false);
+cin.tie(nullptr); // 用 '\n' 替代 endl
+// 保留 10 位小数
+cout &lt;&lt; fixed &lt;&lt; setprecision(10) &lt;&lt; ans &lt;&lt; '\n';</pre>
+        </div>
+        <div class="stl-card">
+          <h3>整数溢出与内存边界</h3>
+          <pre>// int 上限约 2.14e9；乘积超 int 要强转：
+long long res = 1LL * a * b;
+// 无符号防下溢：
+for (int i = 0; i &lt; (int)v.size() - 1; ++i)
+// 大数组开在全局或用 vector，避免栈溢出</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+</dialog>
 
 <nav class="navbar" aria-label="主导航">
-  <button data-view="home" class="active"><span class="n-ico">🏠</span>总览</button>
-  <button data-view="practice"><span class="n-ico">✍️</span>真题</button>
-  <button data-view="choice"><span class="n-ico">✅</span>选择</button>
-  <button data-view="wrong"><span class="n-ico">📕</span>错题</button>
-  <button data-view="stats"><span class="n-ico">📊</span>统计</button>
-  <button data-view="me"><span class="n-ico">⚙️</span>我的</button>
+  <button type="button" data-view="home" class="active"><span class="n-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span>总览</button>
+  <button type="button" data-view="practice"><span class="n-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-4 3 4 3"/><path d="m16 9 4 3-4 3"/><path d="m13.5 6-3 12"/></svg></span>真题</button>
+  <button type="button" data-view="choice"><span class="n-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.8-5.5"/></svg></span>选择</button>
+  <button type="button" data-view="wrong"><span class="n-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1-2-2V4z"/><path d="M9.5 9.5 14.5 14.5M14.5 9.5 9.5 14.5"/></svg></span>错题</button>
+  <button type="button" data-view="stats"><span class="n-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-7"/><path d="M12 20V8"/><path d="M17 20v-4"/></svg></span>统计</button>
+  <button type="button" data-view="me"><span class="n-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>我的</button>
 </nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="python-refs.js"></script>
+<script src="cpp-tools.js"></script>
 <script src="paper.js"></script>
 <script src="review.js"></script>
-<script src="runner.js"></script>
 <script>
 /* =========================================================
    1. 题库数据
@@ -3313,7 +3926,128 @@ CHOICE.push(
    exp:"1LL 让第一次乘法就使用 long long。先执行 int 乘法再转型无法避免有符号溢出；最后再转回 int 也不能保存该数。"}
 );
 
+var BY_ID = null;
+var draftSaveTimer = null;
+var draftSavePending = false;
+var draftStatusEl = null;
+
+function flushPendingDraftSave(){
+  if(!draftSavePending) return true;
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = null;
+  draftSavePending = false;
+  var ok = saveDB();
+  if(draftStatusEl && draftStatusEl.isConnected){
+    draftStatusEl.textContent = ok ? "已保存到当前档案" : "保存失败，可到「我的」导出备份";
+  }
+  return ok;
+}
+
+function scheduleDraftSave(statusEl){
+  draftSavePending = true;
+  draftStatusEl = statusEl || draftStatusEl;
+  if(draftStatusEl && draftStatusEl.isConnected) draftStatusEl.textContent = "正在保存…";
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(function(){ flushPendingDraftSave(); }, 300);
+}
+
+var copyTimers = new WeakMap();
+var lastCopyMessage = "";
+function legacyCopy(text){
+  var previousFocus = document.activeElement;
+  var field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+  document.body.append(field);
+  field.select();
+  try{ return document.execCommand("copy"); }
+  finally{
+    field.remove();
+    if(previousFocus && typeof previousFocus.focus === "function") previousFocus.focus({preventScroll:true});
+  }
+}
+function reportCopy(button, ok){
+  var tip = button.nextElementSibling;
+  clearTimeout(copyTimers.get(button));
+  button.removeAttribute("data-copied");
+  button.removeAttribute("data-failed");
+  var message = ok ? "已复制" : "复制失败";
+  if(message === lastCopyMessage) message += "\u00A0";
+  lastCopyMessage = message;
+  if(tip) tip.textContent = "";
+  void button.offsetWidth;
+  button.setAttribute(ok ? "data-copied" : "data-failed", "");
+  requestAnimationFrame(function(){ if(tip) tip.textContent = message; });
+  copyTimers.set(button, setTimeout(function(){
+    button.removeAttribute("data-copied");
+    button.removeAttribute("data-failed");
+    if(tip) tip.textContent = "";
+  }, 1800));
+}
+async function copyFromTarget(button, target){
+  if(!button || !target) return;
+  var text = target.matches("input, textarea") ? target.value : (target.textContent || "").replace(/\s+$/, "");
+  if(!text){ toast("没有可复制的内容"); return; }
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+    else if(!legacyCopy(text)) throw new Error("copy failed");
+    reportCopy(button, true);
+  }catch{
+    try{
+      if(!legacyCopy(text)) throw new Error("copy failed");
+      reportCopy(button, true);
+    }catch{ reportCopy(button, false); }
+  }
+}
+function copyButtonHtml(targetId, label, srContext){
+  return '<span class="copy">' +
+    '<button type="button" class="copy-button" command="--copy" commandfor="' + targetId + '">' +
+      '<svg class="copy-ico copy-ico-default" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>' +
+      '<svg class="copy-ico copy-ico-done" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>' +
+      '<span>' + esc(label) + (srContext ? '<span class="visually-hidden">' + esc(srContext) + '</span>' : '') + '</span>' +
+    '</button>' +
+    '<span class="copy-tip" role="status"></span>' +
+  '</span>';
+}
+
+function bindThemeControl(){
+  var select = document.getElementById("themeSelect");
+  var meta = document.querySelector('meta[name="color-scheme"]');
+  if(!select || !meta) return;
+  var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  function updateSystemLabel(){
+    var opt = select.querySelector('option[value="system"]');
+    if(opt) opt.textContent = "跟随系统（当前" + (darkQuery.matches ? "深色" : "浅色") + "）";
+  }
+  function applyTheme(stored){
+    var mode = (stored === "light" || stored === "dark") ? stored : "system";
+    meta.content = mode === "system" ? "light dark" : mode;
+    select.value = mode;
+    updateSystemLabel();
+  }
+  function readStored(){
+    try{ return localStorage.getItem("color-scheme"); }
+    catch{ return null; }
+  }
+  applyTheme(readStored());
+  darkQuery.addEventListener("change", updateSystemLabel);
+  select.onchange = function(){
+    var val = select.value;
+    meta.content = val === "system" ? "light dark" : val;
+    try{
+      if(val === "system") localStorage.removeItem("color-scheme");
+      else localStorage.setItem("color-scheme", val);
+    }catch{}
+    toast(val === "system" ? "已恢复跟随系统主题" : val === "dark" ? "已切换深色主题" : "已切换浅色主题");
+  };
+  window.addEventListener("storage", function(e){
+    if(e.key === "color-scheme") applyTheme(e.newValue);
+  });
+}
+
 function validateBank(){
+  BY_ID = null;
   var seen = new Set();
   BANK.concat(CHOICE).forEach(function(q){
     if(seen.has(String(q.id))) throw new Error("重复题号 " + q.id);
@@ -3521,6 +4255,10 @@ function captureProgress(){
 }
 
 function restoreProgress(){
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = null;
+  draftSavePending = false;
+  if(typeof selectedPaperId !== "undefined") selectedPaperId = DB.paper?.paperId || "202403";
   var p = DB.progress || {};
   practice.eventId = p.practice?.eventId || "";
   practice.cat = p.practice ? p.practice.cat : "全部";
@@ -3543,6 +4281,7 @@ function restoreProgress(){
   document.getElementById("historyOrder").value = "newest";
   document.getElementById("bankQuery").value = "";
   document.getElementById("bankType").value = "all";
+  document.getElementById("bankCat").value = "all";
   document.getElementById("bankStatus").value = "all";
   document.getElementById("bankOrder").value="original";
 }
@@ -3708,6 +4447,9 @@ function writeProfile(data, recovery){
   }catch(e){ profileDirty = true; showStorageWarning("当前改动尚未保存，浏览器存储空间或权限不足。请导出备份，并在处理后重试保存。"); toast("保存失败，请先导出备份"); return false; }
 }
 function saveDB(){
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = null;
+  draftSavePending = false;
   if(!activeProfile || !profileWritable || profileBusy || storageReadFailed) return false;
   DB.progress = captureProgress();
   return writeProfile(DB, false);
@@ -3757,7 +4499,10 @@ function currentStudyQuestion(){
 
 /* 时间段归属开始计时的题，换题或换组时仍按原题入账。 */
 function flushSession(){
-  if(!practice.sessionStart) return;
+  if(!practice.sessionStart){
+    flushPendingDraftSave();
+    return;
+  }
   if(!profileWritable || storageReadFailed || timedQuestionId === null){ practice.sessionStart = 0; return; }
   var start = practice.sessionStart;
   var end = Math.min(Date.now(),lastStudyActivity + STUDY_IDLE_MS);
@@ -3778,22 +4523,22 @@ function flushSession(){
    ========================================================= */
 var TITLES = {
   home:["备考总览","CCF CSP 计算机软件能力认证"],
-  practice:["真题练习","编写草稿、运行样例、登记 OJ 结果"],
-  bank:["题库目录","按题名、年份和练习状态找题"],
+  practice:["真题练习","编写 C++14 草稿、坑点自检、登记 OJ 结果"],
+  bank:["题库目录","按题名、年份、考点和练习状态找题"],
   official:["官方题库与账号","CCF CSP 官方模拟考试及登录入口"],
   choice:["基础选择题","自动判分，巩固基本功"],
   wrong:["错题本","反复练，直到不再错"],
   stats:["学习统计","用数据看进步"],
-  me:["我的","考试设置与数据管理"]
+  me:["我的","考试设置、外观与数据管理"]
 };
 
 var currentView = "home";
 
 function go(v){
-  if(typeof stopSampleRun !== "undefined" && stopSampleRun) stopSampleRun();
   if(!Object.prototype.hasOwnProperty.call(TITLES, v)) return;
   // 离开做题页时先把这一段学习时间结算掉（真题页和选择题页共用一个计时器）
   if(currentView === "practice" || currentView === "choice") flushSession();
+  else flushPendingDraftSave();
   timedQuestionId = null;
   lastStudyActivity = 0;
 
@@ -3807,6 +4552,7 @@ function go(v){
   });
   document.getElementById("barTitle").textContent = TITLES[v][0];
   document.getElementById("barSub").textContent = TITLES[v][1];
+  document.title = TITLES[v][0] + " · CSP 备考助手";
   window.scrollTo(0,0);
   currentView = v;
 
@@ -3837,15 +4583,16 @@ function renderHome(){
   document.getElementById("firstLesson").hidden=DB.done.length>0;
   renderDailyReview();
   renderBackupStatus();
+  var doneSet = new Set(DB.done);
   document.getElementById("programBankCount").textContent = BANK.length;
   document.getElementById("bankSize").textContent = (BANK.length + CHOICE.length) + " 题 · v" + BANK_VERSION;
   document.getElementById("bankProgress").innerHTML = [
     {label:"编程真题", bank:BANK}, {label:"基础选择题", bank:CHOICE}
   ].map(function(group){
-    var done = group.bank.filter(function(q){ return DB.done.indexOf(q.id) !== -1; }).length;
+    var done = group.bank.filter(function(q){ return doneSet.has(q.id); }).length;
     var percent = Math.round(done / group.bank.length * 100);
     return '<div class="study-progress"><div class="p-top"><span>' + group.label +
-      '</span><span>' + done + ' / ' + group.bank.length + ' 题</span></div>' +
+      '</span><span class="p-val">' + done + ' / ' + group.bank.length + ' 题（' + percent + '%）</span></div>' +
       '<div class="progress-track"><div class="progress-fill" style="width:' + percent + '%"></div></div></div>';
   }).join("");
   // 倒计时
@@ -3892,7 +4639,7 @@ function renderHome(){
   var ts = parseInt(DB.settings.targetScore, 10);
   document.getElementById("goalHint").textContent = (ts >= 100) ? "目标 " + ts + " 分" : "";
 
-  // 薄弱考点 = 错题最多的类别
+  // 薄弱考点 = 错题最多的类别，可点击跳转定向复习
   var counts = {};
   DB.wrong.forEach(function(id){
     var q = byId(id);
@@ -3906,20 +4653,23 @@ function renderHome(){
     wl.innerHTML = '<div class="about">还没有错题记录。去做几道真题，这里会显示你最需要补的考点。</div>';
   }else{
     wl.innerHTML = arr.map(function(a){
-      return '<div class="progress-row"><div class="p-top"><span>' + a.cat +
-             '</span><span class="p-val">错 ' + a.n + ' 题</span></div>' +
-             '<div class="progress-track"><div class="progress-fill" style="width:' +
-             Math.min(100, a.n * 20) + '%"></div></div></div>';
+      return '<button type="button" class="weak-row" data-weak-cat="' + esc(a.cat) + '">' +
+               '<div class="p-top"><span>' + esc(a.cat) +
+               '</span><span class="p-val">错 ' + a.n + ' 题 · 去复习 →</span></div>' +
+               '<div class="progress-track"><div class="progress-fill warn" style="width:' +
+               Math.min(100, a.n * 20) + '%"></div></div></button>';
     }).join("");
   }
 }
 
-/* 同时支持真题（数字 id）和选择题（字符串 id），统一按字符串比较 */
+/* 同时支持真题（数字 id）和选择题（字符串 id），O(1) Map 检索 */
 function byId(id){
-  var s = String(id), i;
-  for(i = 0; i < BANK.length; i++) if(String(BANK[i].id) === s) return BANK[i];
-  for(i = 0; i < CHOICE.length; i++) if(String(CHOICE[i].id) === s) return CHOICE[i];
-  return null;
+  if(!BY_ID){
+    BY_ID = new Map();
+    for(var i = 0; i < BANK.length; i++) BY_ID.set(String(BANK[i].id), BANK[i]);
+    for(var j = 0; j < CHOICE.length; j++) BY_ID.set(String(CHOICE[j].id), CHOICE[j]);
+  }
+  return BY_ID.get(String(id)) || null;
 }
 
 /* 有 opts 字段的是选择题，否则是编程真题 */
@@ -3930,36 +4680,62 @@ function slotBadge(q){
   const n=questionSlot(q);
   const year=n===3?Number(q.source.match(/\d{4}/)[0]):0;
   const era=year?" · "+(year<=2016?"早期题":year>=2020?"2020 年代":"2010 年代")+"（"+year+"）":"";
-  return '<span class="slot-badge">'+(n?'T'+n+' · '+["","基础","基础","进阶","挑战","挑战"][n]+era:'基础选择')+'</span> ';
+  return '<span class="slot-badge slot-' + n + '">'+(n?'T'+n+' · '+["","基础","基础","进阶","挑战","挑战"][n]+era:'基础选择')+'</span> ';
 }
-function matchingQuestions(query, type, status){
+function matchingQuestions(query, type, status, cat){
   query = query.trim().toLowerCase();
+  var words = query ? query.split(/\s+/) : [];
+  var doneSet = new Set(DB.done), wrongSet = new Set(DB.wrong), favSet = new Set(DB.favorites);
   return BANK.concat(CHOICE).filter(function(q){
     if(/^t[1-5]$/.test(type) && questionSlot(q)!==Number(type[1])) return false;
     if(type === "program" && isChoice(q)) return false;
     if(type === "choice" && !isChoice(q)) return false;
-    if(status === "new" && DB.done.indexOf(q.id) !== -1) return false;
-    if(status === "done" && DB.done.indexOf(q.id) === -1) return false;
-    if(status === "wrong" && DB.wrong.indexOf(q.id) === -1) return false;
-    if(status === "favorite" && DB.favorites.indexOf(q.id) === -1) return false;
+    if(cat && cat !== "all" && q.cat !== cat) return false;
+    if(status === "new" && doneSet.has(q.id)) return false;
+    if(status === "done" && !doneSet.has(q.id)) return false;
+    if(status === "wrong" && !wrongSet.has(q.id)) return false;
+    if(status === "favorite" && !favSet.has(q.id)) return false;
+    if(status === "ac" && DB.work[q.id]?.verdict !== "accepted") return false;
+    if(!words.length) return true;
     var text = [q.id, q.title || q.q, q.source || "", q.cat, q.hint || ""].join(" ").toLowerCase();
-    return query.split(/\s+/).every(function(word){ return text.indexOf(word) !== -1; });
+    return words.every(function(word){ return text.indexOf(word) !== -1; });
+  });
+}
+
+function populateBankCategories(){
+  var sel = document.getElementById("bankCat");
+  if(!sel || sel.options.length > 1) return;
+  var cats = CATS.slice(1).concat(CHOICE_CATS.slice(1));
+  cats.forEach(function(c){
+    var opt = document.createElement("option");
+    opt.value = c; opt.textContent = c;
+    sel.appendChild(opt);
   });
 }
 
 function renderBank(){
+  populateBankCategories();
   for(const n of [4,5]){
     const count=BANK.filter(q=>questionSlot(q)===n).length;
     document.querySelector('#bankType option[value="t'+n+'"]').textContent="T"+n+"（"+count+" 道"+(count<3?"，收录中":"")+"）";
   }
-  var list = matchingQuestions(document.getElementById("bankQuery").value,
-    document.getElementById("bankType").value, document.getElementById("bankStatus").value);
+  var list = matchingQuestions(
+    document.getElementById("bankQuery").value,
+    document.getElementById("bankType").value,
+    document.getElementById("bankStatus").value,
+    document.getElementById("bankCat").value
+  );
   if(document.getElementById("bankOrder").value==="slot") list.sort((a,b)=>(questionSlot(a)||6)-(questionSlot(b)||6) || (b.source||"").localeCompare(a.source||""));
+  var doneSet = new Set(DB.done), wrongSet = new Set(DB.wrong), favSet = new Set(DB.favorites);
   document.getElementById("bankResultCount").textContent = "找到 " + list.length + " / " + (BANK.length + CHOICE.length) + " 题，点击题目开始练习。";
   document.getElementById("bankResults").innerHTML = list.length ? list.map(function(q){
-    var status = DB.wrong.indexOf(q.id) !== -1 ? "待复习" : (DB.done.indexOf(q.id) !== -1 ? "已做过" : "未做过");
-    return '<button class="bank-result" data-question="' + q.id + '"><strong>' + slotBadge(q) + esc(q.title || q.q) +
-      '</strong><span>' + esc((isChoice(q) ? "选择题 " + q.id : q.source) + " · " + q.cat + " · " + status) + '</span></button>';
+    var status = wrongSet.has(q.id) ? "待复习" : (doneSet.has(q.id) ? "已做过" : "未做过");
+    var flags = "";
+    if(DB.work[q.id]?.verdict === "accepted") flags += '<span class="status-pill ok">✓ AC</span>';
+    if(favSet.has(q.id)) flags += '<span class="status-pill fav" aria-label="已收藏">★</span>';
+    return '<button type="button" class="bank-result" data-question="' + q.id + '">' +
+      '<div class="bank-result-top"><strong>' + slotBadge(q) + esc(q.title || q.q) + '</strong>' + (flags ? '<span class="bank-flags">' + flags + '</span>' : '') + '</div>' +
+      '<span class="bank-result-sub">' + esc((isChoice(q) ? "选择题 " + q.id : q.source) + " · " + q.cat + " · " + status) + '</span></button>';
   }).join("") : '<div class="empty">没有匹配的题目，请尝试其他关键词或放宽筛选条件。</div>';
 }
 
@@ -4024,7 +4800,7 @@ function updateQuestionStatus(id, correct){
 
 function favoriteHtml(q){
   var saved = DB.favorites.indexOf(q.id) !== -1;
-  return '<button class="favorite-btn" data-favorite="' + q.id + '" aria-pressed="' + saved + '">' + (saved ? "★ 已收藏" : "☆ 收藏此题") + '</button>';
+  return '<button type="button" class="favorite-btn' + (saved ? ' is-fav' : '') + '" data-favorite="' + q.id + '" aria-pressed="' + saved + '">' + (saved ? "★ 已收藏" : "☆ 收藏此题") + '</button>';
 }
 
 var OJ_VERDICTS = {none:"尚未提交",pending:"已提交，等待评测",failed:"未通过",partial:"部分通过",accepted:"全部通过（AC）"};
@@ -4036,19 +4812,90 @@ function studyWork(id){
   return DB.work[id];
 }
 
+function cppTemplateOptionsHtml(){
+  if(typeof CPP_TEMPLATES === "undefined") return '<option value="basic">基础快读框架</option>';
+  return Object.entries(CPP_TEMPLATES).map(function(entry){
+    return '<option value="' + esc(entry[0]) + '">' + esc(entry[1].label) + '</option>';
+  }).join("");
+}
+
 function studyPanelHtml(program){
   var prefix = program ? "program" : "choice";
-  return '<div class="card study-panel"><h2 class="card-title">' + (program ? "我的解答" : "我的笔记") + '</h2>' +
-    '<div class="about">本题累计 <b data-study-time>0 分 0 秒</b> · 切后台或连续 2 分钟无操作后暂停</div>' +
-    (program ? '<label for="studyLanguage">草稿语言</label><select id="studyLanguage"><option value="cpp">C++</option><option value="python">Python</option></select>' +
-      '<label for="studyCode">代码草稿</label><textarea id="studyCode" spellcheck="false" rows="7" placeholder="在这里编写或粘贴代码"></textarea>' +
-      '<div id="sampleRunnerMount"></div>' +
-      '<label for="ojVerdict">最近一次 OJ 评测结果（本人登记）</label><select id="ojVerdict">' +
-      Object.entries(OJ_VERDICTS).map(function(entry){return '<option value="'+entry[0]+'">'+entry[1]+'</option>';}).join("") + '</select>' +
-      '<label for="ojReceipt">OJ 提交编号或结果链接（选填）</label><input type="text" id="ojReceipt" maxlength="1000">' +
-      '<p class="about">样例仅覆盖部分输入。完整测试结果以 OJ 提交记录为准；自评和样例通过都不会计入首页的 OJ 通过题数。</p>' : '') +
+  return '<div class="card study-panel">' +
+    '<div class="study-panel-head"><h2 class="card-title">' + (program ? "我的解答（C++14）" : "我的笔记") + '</h2>' +
+    '<span class="study-timer-pill">本题累计 <b data-study-time>0 分 0 秒</b></span></div>' +
+    '<div class="about" style="margin-bottom:10px">切后台或连续 2 分钟无操作后自动暂停计时</div>' +
+    (program ?
+      '<div class="editor-toolbar">' +
+        '<div class="editor-lang">' +
+          '<label for="cppTemplateSel">C++14 模板</label>' +
+          '<select id="cppTemplateSel">' + cppTemplateOptionsHtml() + '</select>' +
+          '<button type="button" class="btn-tool" id="insertTemplateBtn">插入</button>' +
+        '</div>' +
+        '<div class="editor-actions">' +
+          copyButtonHtml("studyCode", "复制代码", "（我的 C++ 草稿）") +
+        '</div>' +
+      '</div>' +
+      '<label for="studyCode">C++14 代码草稿 <span class="label-hint">支持 Tab 缩进与 { 自动缩进</span></label>' +
+      '<textarea id="studyCode" spellcheck="false" rows="10" placeholder="在这里编写或粘贴 C++14 代码（可从上方一键插入常用模板）"></textarea>' +
+      '<div id="cppToolsMount"></div>' +
+      '<div class="oj-grid">' +
+        '<div><label for="ojVerdict">最近一次 OJ 评测结果（本人登记）</label><select id="ojVerdict">' +
+        Object.entries(OJ_VERDICTS).map(function(entry){return '<option value="'+entry[0]+'">'+entry[1]+'</option>';}).join("") + '</select></div>' +
+        '<div><label for="ojReceipt">OJ 提交编号或结果链接（选填）</label><input type="text" id="ojReceipt" maxlength="1000" placeholder="例如 #123456"></div>' +
+      '</div>' +
+      '<p class="about" style="margin-top:8px">坑点自检为离线静态检查，完整编译与评测请点击「复制代码并去 OJ ↗」提交；自评与自检结果都不会计入首页的 OJ 通过题数。</p>' : '') +
     '<label for="'+prefix+'Notes">复盘笔记</label><textarea rows="3" id="'+prefix+'Notes" placeholder="我卡在哪里？下一次先检查什么？"></textarea>' +
-    '<small class="about" data-draft-status></small></div>';
+    '<small class="about draft-status" data-draft-status></small></div>';
+}
+
+function bindCodeEditorShortcuts(editor){
+  editor.addEventListener("keydown", function(e){
+    if(e.key === "Tab"){
+      e.preventDefault();
+      var start = editor.selectionStart, end = editor.selectionEnd, val = editor.value;
+      if(start === end && !e.shiftKey){
+        editor.setRangeText("    ", start, end, "end");
+      }else{
+        var lineStart = val.lastIndexOf("\n", start - 1) + 1;
+        var selected = val.slice(lineStart, end);
+        var lines = selected.split("\n");
+        var firstDelta = 0, totalDelta = 0;
+        var nextLines = lines.map(function(line, idx){
+          if(e.shiftKey){
+            var m = line.match(/^ {1,4}|\t/);
+            if(!m) return line;
+            var rm = m[0].length;
+            if(idx === 0) firstDelta = -rm;
+            totalDelta -= rm;
+            return line.slice(rm);
+          }
+          if(idx === 0) firstDelta = 4;
+          totalDelta += 4;
+          return "    " + line;
+        });
+        editor.setRangeText(nextLines.join("\n"), lineStart, end, "preserve");
+        editor.selectionStart = Math.max(lineStart, start + firstDelta);
+        editor.selectionEnd = Math.max(editor.selectionStart, end + totalDelta);
+      }
+      editor.dispatchEvent(new Event("input", {bubbles:true}));
+      return;
+    }
+    if(e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey){
+      var pos = editor.selectionStart;
+      if(pos !== editor.selectionEnd) return;
+      var before = editor.value.slice(0, pos);
+      var line = before.slice(before.lastIndexOf("\n") + 1);
+      var indent = (line.match(/^[ \t]*/) || [""])[0];
+      var trimmed = line.trimEnd();
+      var extra = trimmed.endsWith("{") ? "    " : "";
+      if(indent || extra){
+        e.preventDefault();
+        editor.setRangeText("\n" + indent + extra, pos, pos, "end");
+        editor.dispatchEvent(new Event("input", {bubbles:true}));
+      }
+    }
+  });
 }
 
 function bindStudyPanel(box,q){
@@ -4058,7 +4905,7 @@ function bindStudyPanel(box,q){
   var editable = profileWritable && !profileBusy && !storageReadFailed;
   var status = panel.querySelector("[data-draft-status]");
   status.textContent = editable ? "自动保存到当前档案" : "当前档案只读";
-  function bind(selector, key, event){
+  function bind(selector, key, event, debounce){
     var field = panel.querySelector(selector);
     field.value = work[key];
     field.disabled = !editable;
@@ -4066,19 +4913,41 @@ function bindStudyPanel(box,q){
       var current = currentStudyQuestion();
       if(DB !== owner || !current || current.id !== q.id || !panel.isConnected || !canEdit()) return;
       work = studyWork(q.id);
-      work[key === "code" ? work.language : key] = field.value;
-      if(key === "language") panel.querySelector("#studyCode").value = work[work.language];
-      status.textContent = saveDB() ? "已保存到当前档案" : "保存失败，可到「我的」导出备份";
+      work[key] = field.value;
+      if(key === "cpp") work.language = "cpp";
+      if(debounce) scheduleDraftSave(status);
+      else status.textContent = saveDB() ? "已保存到当前档案" : "保存失败，可到「我的」导出备份";
     });
+    if(debounce){
+      field.addEventListener("blur", function(){ flushPendingDraftSave(); });
+      field.addEventListener("change", function(){ flushPendingDraftSave(); });
+    }
     return field;
   }
-  bind(program ? "#programNotes" : "#choiceNotes","notes","input");
+  bind(program ? "#programNotes" : "#choiceNotes","notes","input",true);
   if(program){
-    bind("#studyLanguage","language","change");
-    bind("#studyCode","code","input").value = work[work.language];
-    bind("#ojVerdict","verdict","change");
-    bind("#ojReceipt","receipt","input");
-    if(typeof mountSampleRunner === "function") mountSampleRunner(q,panel.querySelector("#sampleRunnerMount"));
+    var codeArea = bind("#studyCode","cpp","input",true);
+    bindCodeEditorShortcuts(codeArea);
+    bind("#ojVerdict","verdict","change",false);
+    bind("#ojReceipt","receipt","input",true);
+    var tplSel = panel.querySelector("#cppTemplateSel");
+    var tplBtn = panel.querySelector("#insertTemplateBtn");
+    if(tplSel) tplSel.disabled = !editable;
+    if(tplBtn){
+      tplBtn.disabled = !editable;
+      tplBtn.onclick = function(){
+        if(!canEdit() || typeof CPP_TEMPLATES === "undefined") return;
+        var tpl = CPP_TEMPLATES[tplSel ? tplSel.value : "basic"] || CPP_TEMPLATES.basic;
+        if(!tpl) return;
+        if(codeArea.value.trim() && !confirm("当前草稿已有内容，确定用「" + tpl.label + "」模板替换吗？")) return;
+        codeArea.value = tpl.code;
+        codeArea.dispatchEvent(new Event("input", {bubbles:true}));
+        flushPendingDraftSave();
+        codeArea.focus();
+        toast("已插入 C++14 模板：" + tpl.label);
+      };
+    }
+    if(typeof mountCppTools === "function") mountCppTools(q,panel.querySelector("#cppToolsMount"));
   }
   displayStudyTime();
 }
@@ -4086,15 +4955,22 @@ function toggleFavorite(id){
   if(!canEdit()) return;
   var q = byId(id); if(!q) return;
   var previous = DB.favorites.slice();
-  if(DB.favorites.indexOf(q.id) === -1) DB.favorites.push(q.id);
-  else DB.favorites = DB.favorites.filter(function(value){return value !== q.id;});
+  var saved;
+  if(DB.favorites.indexOf(q.id) === -1){ DB.favorites.push(q.id); saved = true; }
+  else{ DB.favorites = DB.favorites.filter(function(value){return value !== q.id;}); saved = false; }
   if(!saveDB()){ DB.favorites = previous; return; }
-  if(currentView === "practice") renderPractice();
-  if(currentView === "choice") renderChoice();
+  document.querySelectorAll('[data-favorite="' + q.id + '"]').forEach(function(btn){
+    btn.setAttribute("aria-pressed", String(saved));
+    btn.classList.toggle("is-fav", saved);
+    btn.textContent = saved ? "★ 已收藏" : "☆ 收藏此题";
+  });
+  if(currentView === "bank") renderBank();
+  toast(saved ? "已加入收藏" : "已取消收藏");
 }
 function showFavorites(){
   document.getElementById("bankQuery").value = "";
   document.getElementById("bankType").value = "all";
+  document.getElementById("bankCat").value = "all";
   document.getElementById("bankStatus").value = "favorite";
   go("bank");
 }
@@ -4117,7 +4993,7 @@ var practice = {
 
 /* 转义 < > &，避免题面和代码里的符号破坏 HTML 结构 */
 function esc(s){
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function buildList(cat){
@@ -4155,12 +5031,44 @@ function practiceNew(){
   go("practice");
 }
 
+function practiceOutcomeHtml(q){
+  if(practice.level) return solutionHtml(q);
+  var inQueue = DB.reviewQueue?.ids[DB.reviewQueue.pos] === q.id;
+  var prevBtn = !inQueue && practice.idx > 0 ? '<button type="button" class="favorite-btn" data-prev-practice>← 上一题</button>' : '';
+  return '<div class="card">' +
+    '<div class="assess-head">' +
+      '<div class="assess-tip">先自己想一下这题怎么做，再诚实地选一个：</div>' +
+      '<div class="assess-nav">' + prevBtn + '<button type="button" class="favorite-btn" id="skipPractice">跳过本题</button></div>' +
+    '</div>' +
+    '<div class="assess">' +
+      '<button type="button" class="assess-btn ok" data-lv="ok">✅ 我会做</button>' +
+      '<button type="button" class="assess-btn mid" data-lv="mid">🤔 有思路，但没做出来</button>' +
+      '<button type="button" class="assess-btn no" data-lv="no">❌ 完全不会</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function bindPracticeOutcome(box, q){
+  var ab = box.querySelector(".assess");
+  if(ab) ab.onclick = function(e){
+    var b = e.target.closest(".assess-btn");
+    if(b) assess(b.dataset.lv);
+  };
+  var prev = box.querySelector("[data-prev-practice]");
+  if(prev) prev.onclick = prevQuestion;
+  var skip = box.querySelector("#skipPractice");
+  if(skip) skip.onclick = nextQuestion;
+  var nb = document.getElementById("btnNext");
+  if(nb) nb.onclick = nextQuestion;
+  renderReviewStep(box, q, nb);
+}
+
 function renderPractice(){
   document.getElementById("practiceBankInfo").textContent =
     "本站题库 · " + BANK.length + " 道编程题 · 含 " + BANK.filter(function(q){ return q.id >= 23; }).length + " 道扩展题目";
   var chips = document.getElementById("catChips");
   chips.innerHTML = CATS.map(function(c){
-    return '<button class="chip' + (c === practice.cat ? " active" : "") +
+    return '<button type="button" class="chip' + (c === practice.cat ? " active" : "") +
            '" data-cat="' + c + '">' + c + '</button>';
   }).join("");
 
@@ -4193,8 +5101,8 @@ function renderPractice(){
           "跳过 " + (practice.idx-ok-mid-no) + " 题。" +
         '</div>' +
       '</div>' +
-      '<button class="btn" id="btnAgain">再练本组</button>' +
-      '<button class="btn ghost" onclick="go(\'wrong\')">看错题本</button>';
+      '<button type="button" class="btn" id="btnAgain">再练本组</button>' +
+      '<button type="button" class="btn ghost" onclick="go(\'wrong\')">看错题本</button>';
     var ba = document.getElementById("btnAgain");
     if(ba) ba.onclick = function(){
       // 保留本组题目，包括从错题本打开的单题。
@@ -4208,52 +5116,37 @@ function renderPractice(){
   resumeStudyTimer();
   var q = practice.list[practice.idx];
   var samplesHtml = q.samples.map(function(s, i){
+    var inId = "sample-in-" + i;
     return '<div class="sample">' +
-             '<div class="sample-label">样例 ' + (i + 1) + ' 输入</div>' +
-             '<pre class="sample-pre">' + esc(s.in) + '</pre>' +
+             '<div class="sample-bar"><span class="sample-label">样例 ' + (i + 1) + ' 输入</span>' + copyButtonHtml(inId, "复制", "样例 " + (i + 1) + " 输入") + '</div>' +
+             '<pre class="sample-pre" id="' + inId + '">' + esc(s.in) + '</pre>' +
              '<div class="sample-label">样例 ' + (i + 1) + ' 输出</div>' +
              '<pre class="sample-pre">' + esc(s.out) + '</pre>' +
            '</div>';
   }).join("");
 
   box.innerHTML =
-    '<div class="card">' +
+    '<div class="card problem-card">' +
       '<div class="q-head">' +
-        '<span class="q-tag">' + q.cat + '</span>' +
-        '<span>' + slotBadge(q) + q.source + (DB.reviewQueue?.ids[DB.reviewQueue.pos]===q.id?"":" · 第 "+(practice.idx+1)+" / "+practice.list.length+" 题") + '</span>' +
+        '<span class="q-tag">' + esc(q.cat) + '</span>' +
+        '<span>' + slotBadge(q) + esc(q.source) + (DB.reviewQueue?.ids[DB.reviewQueue.pos]===q.id?"":" · 第 "+(practice.idx+1)+" / "+practice.list.length+" 题") + '</span>' +
       '</div>' +
-      '<h3 class="prob-title">' + esc(q.title) + '</h3>' +
-      favoriteHtml(q) +
-      '<div class="prob-meta">时间限制 ' + q.limit + '</div>' +
-      '<div class="about">本站练习摘要 · 提交前请核对完整题面的数据范围与输入输出约定。<a href="' + esc(problemRef(q)) + '" target="_blank" rel="noopener noreferrer">'+(problemRef(q).startsWith("https://oj.shumeng.tech/") ? "完整题面与第三方 OJ 提交" : "题意核对来源")+' ↗</a></div>' +
+      '<div class="prob-title-row">' +
+        '<h3 class="prob-title">' + esc(q.title) + '</h3>' +
+        favoriteHtml(q) +
+      '</div>' +
+      '<div class="prob-meta">时间限制 ' + esc(q.limit) + '</div>' +
+      '<div class="about prob-ref">本站练习摘要 · 提交前请核对完整题面的数据范围与输入输出约定。<a href="' + esc(problemRef(q)) + '" target="_blank" rel="noopener noreferrer">'+(problemRef(q).startsWith("https://oj.shumeng.tech/") ? "完整题面与第三方 OJ 提交" : "题意核对来源")+' ↗</a></div>' +
       '<div class="prob-sec"><h4>题目描述</h4><p>' + esc(q.desc) + '</p></div>' +
       '<div class="prob-sec"><h4>输入格式</h4><p>' + esc(q.input) + '</p></div>' +
       '<div class="prob-sec"><h4>输出格式</h4><p>' + esc(q.output) + '</p></div>' +
       '<div class="prob-sec"><h4>输入输出样例</h4>' + samplesHtml + '</div>' +
     '</div>' +
-    (practice.level ? solutionHtml(q) :
-      '<div class="card">' +
-        '<button class="favorite-btn" id="skipPractice">跳过本题</button>' +
-        '<div class="assess-tip">先自己想一下这题怎么做，再诚实地选一个：</div>' +
-        '<div class="assess">' +
-          '<button class="assess-btn ok" data-lv="ok">✅ 我会做</button>' +
-          '<button class="assess-btn mid" data-lv="mid">🤔 有思路，但没做出来</button>' +
-          '<button class="assess-btn no" data-lv="no">❌ 完全不会</button>' +
-        '</div>' +
-      '</div>');
+    '<div id="practiceOutcomeSlot">' + practiceOutcomeHtml(q) + '</div>';
 
   box.firstElementChild.insertAdjacentHTML("afterend",studyPanelHtml(true));
   bindStudyPanel(box,q);
-  var ab = box.querySelector(".assess");
-  if(ab) ab.onclick = function(e){
-    var b = e.target.closest(".assess-btn");
-    if(b) assess(b.dataset.lv);
-  };
-  const skip=box.querySelector("#skipPractice");
-  if(skip) skip.onclick=nextQuestion;
-  var nb = document.getElementById("btnNext");
-  if(nb) nb.onclick = nextQuestion;
-  renderReviewStep(box, q, nb);
+  bindPracticeOutcome(box, q);
   saveDB();
 }
 
@@ -4270,28 +5163,40 @@ function correctAssessment(level){
   row.answer=practice.level=level;
   row.correct=level==="ok";
   if(DB.history.findLast(r=>r.questionId===q.id)===row) updateQuestionStatus(q.id,row.correct);
-  saveDB();renderPractice();
+  saveDB();
+  var slot = document.getElementById("practiceOutcomeSlot");
+  if(slot){ slot.innerHTML = practiceOutcomeHtml(q); bindPracticeOutcome(document.getElementById("practiceBody"), q); }
+  else renderPractice();
 }
 function toggleCodeWrap(input){
-  const code=input.closest(".code-head").nextElementSibling;
+  const code=document.getElementById("refCodeBlock") || input.closest(".code-head").nextElementSibling;
+  if(!code) return;
   code.classList.toggle("wrap",input.checked);code.classList.toggle("nowrap",!input.checked);
-}
-function showReference(select){
-  const q=practice.list[practice.idx];
-  select.closest(".code-head").nextElementSibling.textContent=select.value==="Python"?pythonRefs[q.id]:q.code;
 }
 function solutionHtml(q){
   var titleMap = {ok:"✅ 会做，保持住", mid:"🤔 有思路，对照看看差在哪", no:"❌ 不会没关系，先把这题看懂"};
+  var inQueue = DB.reviewQueue?.ids[DB.reviewQueue.pos] === q.id;
+  var prevBtn = !inQueue && practice.idx > 0 ? '<button type="button" class="btn ghost" data-prev-practice>← 上一题</button>' : '';
+  var highlighted = typeof highlightCpp === "function" ? highlightCpp(q.code) : esc(q.code);
   return '<div class="card">' +
            '<div class="answer-box">' +
-             '<div class="a-title">' + titleMap[practice.level] + '</div>' +
+             '<div class="a-title ' + (practice.level === "ok" ? "ok" : practice.level === "no" ? "bad" : "") + '">' + titleMap[practice.level] + '</div>' +
              '<div class="a-exp"><b>思路：</b>' + esc(q.hint) + '</div>' +
            '</div>' +
-           (practice.eventId ? '<label>修改本次自评 <select onchange="correctAssessment(this.value)">'+Object.entries({ok:"会做",mid:"有思路",no:"不会"}).map(([k,v])=>'<option value="'+k+'" '+(practice.level===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>' : '') +
-           '<div class="code-head">参考代码 <select aria-label="参考语言" onchange="showReference(this)"><option>C++</option><option>Python</option></select> <label><input type="checkbox" ' + (matchMedia("(max-width:600px)").matches?"checked":"") + ' onchange="toggleCodeWrap(this)"> 自动换行</label></div>' +
-           '<pre class="code-block">' + esc(q.code) + '</pre>' +
+           (practice.eventId ? '<div class="revise-row"><label for="reviseAssess">修改本次自评</label><select id="reviseAssess" onchange="correctAssessment(this.value)">'+Object.entries({ok:"会做",mid:"有思路",no:"不会"}).map(([k,v])=>'<option value="'+k+'" '+(practice.level===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>' : '') +
+           '<div class="code-head">' +
+             '<span class="code-head-title">C++14 参考代码</span>' +
+             '<div class="code-head-tools">' +
+               '<label class="wrap-toggle"><input type="checkbox" ' + (matchMedia("(max-width:600px)").matches?"checked":"") + ' onchange="toggleCodeWrap(this)"> 自动换行</label>' +
+               copyButtonHtml("refCodeBlock", "复制代码", "（C++14 参考解答）") +
+             '</div>' +
+           '</div>' +
+           '<pre class="code-block" id="refCodeBlock">' + highlighted + '</pre>' +
          '</div>' +
-         '<button class="btn" id="btnNext">' + (practice.idx + 1 >= practice.list.length ? "查看本组结果" : "下一题") + '</button>';
+         '<div class="step-actions">' +
+           prevBtn +
+           '<button type="button" class="btn" id="btnNext">' + (practice.idx + 1 >= practice.list.length ? "查看本组结果" : "下一题") + '</button>' +
+         '</div>';
 }
 
 function assess(level){
@@ -4323,7 +5228,22 @@ function assess(level){
   practice.eventId=DB.history[DB.history.length-1].id;
 
   saveDB();
+  var slot = document.getElementById("practiceOutcomeSlot");
+  if(slot){
+    slot.innerHTML = practiceOutcomeHtml(q);
+    bindPracticeOutcome(document.getElementById("practiceBody"), q);
+  }else renderPractice();
+}
+
+function prevQuestion(){
+  if(!canEdit() || practice.idx <= 0 || DB.reviewQueue) return;
+  flushSession();
+  practice.sessionStart = Date.now();
+  practice.idx--;
+  practice.level = "";
+  practice.eventId = "";
   renderPractice();
+  window.scrollTo(0,0);
 }
 
 function nextQuestion(){
@@ -4335,6 +5255,7 @@ function nextQuestion(){
 
   practice.idx++;
   practice.level = "";
+  practice.eventId = "";
   renderPractice();
   window.scrollTo(0,0);
 }
@@ -4360,11 +5281,30 @@ function buildChoiceList(cat){
   return pool;
 }
 
+function choiceActionHtml(){
+  var inQueue = DB.reviewQueue?.ids[DB.reviewQueue.pos] === choice.list[choice.idx]?.id;
+  var prevBtn = !inQueue && choice.idx > 0 ? '<button type="button" class="btn ghost" id="btnPrevChoice">← 上一题</button>' : '';
+  if(choice.revealed){
+    return '<div class="step-actions">' + prevBtn +
+      '<button type="button" class="btn" id="btnCNext">' + (choice.idx + 1 >= choice.list.length ? "查看本组结果" : "下一题") + '</button></div>';
+  }
+  return '<div class="choice-hint-row">' + (prevBtn || '') +
+    '<div class="about choice-hint">选一个你认为正确的答案<span class="kbd-hint"> · 快捷键 A-D / 1-4</span></div></div>';
+}
+
+function bindChoiceActions(box, q){
+  var prev = box.querySelector("#btnPrevChoice");
+  if(prev) prev.onclick = prevChoice;
+  var nb = document.getElementById("btnCNext");
+  if(nb) nb.onclick = nextChoice;
+  renderReviewStep(box, q, nb);
+}
+
 function renderChoice(){
   renderSpacedReview();
   var chips = document.getElementById("choiceChips");
   chips.innerHTML = CHOICE_CATS.map(function(c){
-    return '<button class="chip' + (c === choice.cat ? " active" : "") +
+    return '<button type="button" class="chip' + (c === choice.cat ? " active" : "") +
            '" data-ccat="' + c + '">' + c + '</button>';
   }).join("");
 
@@ -4389,8 +5329,8 @@ function renderChoice(){
           '答错的题已自动收进错题本，去复盘一下。' +
         '</div>' +
       '</div>' +
-      '<button class="btn" id="btnCAgain">再练本组</button>' +
-      '<button class="btn ghost" onclick="go(\'wrong\')">看错题本</button>';
+      '<button type="button" class="btn" id="btnCAgain">再练本组</button>' +
+      '<button type="button" class="btn ghost" onclick="go(\'wrong\')">看错题本</button>';
     document.getElementById("btnCAgain").onclick = function(){
       // 保留本组选择题。
       choice.idx = 0; choice.chosen = -1; choice.revealed = false; choice.right = 0;
@@ -4409,7 +5349,7 @@ function renderChoice(){
       if(i === q.ans) cls += " correct";
       else if(i === choice.chosen) cls += " wrong";
     }
-    return '<button class="' + cls + '" data-opt="' + i + '"' + (choice.revealed ? ' disabled' : '') + '>' +
+    return '<button type="button" class="' + cls + '" data-opt="' + i + '"' + (choice.revealed ? ' disabled' : '') + '>' +
              '<span class="idx">' + letters[i] + '</span><span>' + esc(txt) + '</span>' +
            '</button>';
   }).join("");
@@ -4417,17 +5357,15 @@ function renderChoice(){
   box.innerHTML =
     '<div class="card">' +
       '<div class="q-head">' +
-        '<span class="q-tag">' + q.cat + '</span>' +
+        '<span class="q-tag">' + esc(q.cat) + '</span>' +
         (DB.reviewQueue?.ids[DB.reviewQueue.pos]===q.id?"":"<span>第 "+(choice.idx+1)+" / "+choice.list.length+" 题</span>") +
       '</div>' +
       '<div class="q-text">' + esc(q.q) + '</div>' +
       favoriteHtml(q) +
       '<div class="opts">' + optsHtml + '</div>' +
-      (choice.revealed ? choiceAnswerHtml(q) : "") +
+      '<div id="choiceAnswerSlot">' + (choice.revealed ? choiceAnswerHtml(q) : "") + '</div>' +
     '</div>' +
-    (choice.revealed
-      ? '<button class="btn" id="btnCNext">' + (choice.idx + 1 >= choice.list.length ? "查看本组结果" : "下一题") + '</button>'
-      : '<div class="about" style="text-align:center;margin-top:12px;">选一个你认为正确的答案</div>');
+    '<div id="choiceActionSlot">' + choiceActionHtml() + '</div>';
 
   box.firstElementChild.insertAdjacentHTML("afterend",studyPanelHtml(false));
   bindStudyPanel(box,q);
@@ -4436,9 +5374,7 @@ function renderChoice(){
     var b = e.target.closest(".opt");
     if(b && !choice.revealed) chooseOpt(parseInt(b.dataset.opt, 10));
   };
-  var nb = document.getElementById("btnCNext");
-  if(nb) nb.onclick = nextChoice;
-  renderReviewStep(box, q, nb);
+  bindChoiceActions(box, q);
   saveDB();
 }
 
@@ -4478,7 +5414,32 @@ function chooseOpt(i){
   recordAnswer(q, i, i === q.ans);
 
   saveDB();
+  var box = document.getElementById("choiceBody");
+  var answerSlot = document.getElementById("choiceAnswerSlot");
+  var actionSlot = document.getElementById("choiceActionSlot");
+  if(box && answerSlot && actionSlot){
+    renderSpacedReview();
+    box.querySelectorAll(".opts .opt").forEach(function(btn){
+      var idx = parseInt(btn.dataset.opt, 10);
+      btn.disabled = true;
+      if(idx === q.ans) btn.classList.add("correct");
+      else if(idx === choice.chosen) btn.classList.add("wrong");
+    });
+    answerSlot.innerHTML = choiceAnswerHtml(q);
+    actionSlot.innerHTML = choiceActionHtml();
+    bindChoiceActions(box, q);
+  }else renderChoice();
+}
+
+function prevChoice(){
+  if(!canEdit() || choice.idx <= 0 || DB.reviewQueue) return;
+  flushSession();
+  practice.sessionStart = Date.now();
+  choice.idx--;
+  choice.chosen = -1;
+  choice.revealed = false;
   renderChoice();
+  window.scrollTo(0,0);
 }
 
 function nextChoice(){
@@ -4519,12 +5480,12 @@ function renderWrong(){
     var meta = (ch ? "选择题" : q.source) + " · " + (count ? (ch ? "答错 " : "自评未做出 ") + count + " 次" : "历史错次未记录");
     var text = ch ? (q.q.length > 46 ? q.q.slice(0,46) + "…" : q.q) : q.title;
     return '<div class="wrong-item">' +
-             '<div class="w-top"><span class="q-tag">' + q.cat + '</span>' +
-             '<span style="font-size:12px;color:var(--muted)">' + meta + '</span></div>' +
+             '<div class="w-top"><span class="q-tag">' + esc(q.cat) + '</span>' +
+             '<span style="font-size:12px;color:var(--muted)">' + esc(meta) + '</span></div>' +
              '<div class="w-q">' + slotBadge(q) + esc(text) + '</div>' +
              '<div class="w-act">' +
-               '<button class="w-redo" data-redo="' + id + '">重做这道</button>' +
-               '<button data-master="' + id + '">已掌握</button>' +
+               '<button type="button" class="w-redo" data-redo="' + id + '">重做这道</button>' +
+               '<button type="button" data-master="' + id + '">已掌握</button>' +
              '</div>' +
            '</div>';
   }).join("");
@@ -4557,22 +5518,27 @@ function renderWrong(){
    ========================================================= */
 /* 按考点生成掌握率进度条（真题、选择题共用） */
 function progressHtml(src, cats){
+  var doneSet = new Set(DB.done);
   return cats.map(function(c){
-    var total = 0, doneN = 0, attempts = 0, rightN = 0;
+    var total = 0, doneN = 0, attempts = 0, rightN = 0, passed = 0;
     src.forEach(function(q){
       if(q.cat !== c) return;
       total++;
-      if(DB.done.indexOf(q.id) !== -1) doneN++;
+      if(doneSet.has(q.id)) doneN++;
+      if(src === BANK && DB.work[q.id]?.verdict === "accepted") passed++;
       var st = DB.qstat[q.id];
       if(st){ attempts += st.a; rightN += st.c; }
     });
     if(src === BANK){
-      var passed=src.filter(q=>q.cat===c && DB.work[q.id]?.verdict==="accepted").length;
-      return '<div class="goal-line"><span>'+c+'</span><b>登记 OJ 通过 '+passed+' / '+total+' 题</b></div>';
+      var pct = total ? Math.round(passed / total * 100) : 0;
+      return '<div class="progress-row">' +
+               '<div class="p-top"><span>' + esc(c) + '</span><span class="p-val">登记 OJ 通过 ' + passed + ' / ' + total + ' 题</span></div>' +
+               '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+             '</div>';
     }
     var acc = attempts ? Math.round(rightN / attempts * 100) : 0;
     return '<div class="progress-row">' +
-             '<div class="p-top"><span>' + c + '</span>' +
+             '<div class="p-top"><span>' + esc(c) + '</span>' +
              '<span class="p-val">' + doneN + '/' + total + ' 题 · 作答正确率 ' + (attempts ? acc + "%" : "--") + '</span></div>' +
              '<div class="progress-track"><div class="progress-fill" style="width:' + acc + '%"></div></div>' +
            '</div>';
@@ -4606,13 +5572,16 @@ function renderStats(){
   document.getElementById("slotProgress").innerHTML=[1,2,3,4,5].map(n=>{
     const group=BANK.filter(q=>questionSlot(q)===n);
     const ac=group.filter(q=>DB.work[q.id]?.verdict==="accepted").length;
-    return '<div class="goal-line"><span>T'+n+'</span><b>登记 OJ 通过 '+ac+' / '+group.length+' 题</b></div>';
+    const pct=group.length?Math.round(ac/group.length*100):0;
+    return '<div class="progress-row"><div class="p-top"><span>T'+n+'</span><span class="p-val">登记 OJ 通过 '+ac+' / '+group.length+' 题</span></div><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div></div>';
   }).join("");
   document.getElementById("catProgress").innerHTML = progressHtml(BANK, CATS.slice(1));
   document.getElementById("choiceProgress").innerHTML = progressHtml(CHOICE, CHOICE_CATS.slice(1));
 
   // 累计
   var ta = totalAnswered(), tsec = totalSeconds();
+  var attempts = 0, correct = 0;
+  CHOICE.forEach(function(q){ var st = DB.qstat[q.id]; if(st){ attempts += st.a; correct += st.c; } });
   document.getElementById("totalStats").innerHTML =
     '<div class="goal-line"><span class="g-name">累计做题</span><span class="g-val">' + ta + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">累计学习时长</span><span class="g-val">' + (tsec>0 && tsec<60?Math.max(1,Math.floor(tsec))+' 秒':Math.floor(tsec/60)+' 分钟') + '</span></div>' +
@@ -4620,10 +5589,7 @@ function renderStats(){
     '<div class="goal-line"><span class="g-name">基础选择题</span><span class="g-val">' + CHOICE.length + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">已做过的题</span><span class="g-val">' + DB.done.length + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">错题本</span><span class="g-val">' + DB.wrong.length + ' 题</span></div>' +
-    '<div class="goal-line"><span class="g-name">已攻克（标记掌握）</span><span class="g-val">' + DB.mastered.length + ' 题</span></div>';
-  var attempts = 0, correct = 0;
-  CHOICE.forEach(function(q){ var st = DB.qstat[q.id]; if(st){ attempts += st.a; correct += st.c; } });
-  document.getElementById("totalStats").innerHTML +=
+    '<div class="goal-line"><span class="g-name">已攻克（标记掌握）</span><span class="g-val">' + DB.mastered.length + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">选择题正确率</span><span class="g-val">' + (attempts ? Math.round(correct / attempts * 100) + '%' : '--') + '</span></div>' +
     '<div class="goal-line"><span class="g-name">收藏题目</span><span class="g-val">' + DB.favorites.length + ' 题</span></div>';
   renderChoiceAttempts();
@@ -4646,7 +5612,7 @@ function renderHistory(){
   document.getElementById("historyBody").innerHTML = rows.length ? rows.map(function(row){
     var answer = row.kind === "choice" ? "选择 " + "ABCD"[row.answer] + (row.correct ? " · 正确" : " · 错误") :
       "自评 · " + ({ok:"会做",mid:"有思路但没做出来",no:"完全不会"})[row.answer];
-    return '<button class="bank-result" data-history="' + row.questionId + '"><strong>' + esc(row.title) + '</strong><span>' + esc(new Date(row.at).toLocaleString() + " · " + answer) + '</span></button>';
+    return '<button type="button" class="bank-result" data-history="' + row.questionId + '"><strong>' + esc(row.title) + '</strong><span class="bank-result-sub">' + esc(new Date(row.at).toLocaleString() + " · " + answer) + '</span></button>';
   }).join("") : '<div class="empty">没有符合条件的记录。</div>';
   document.getElementById("historyInfo").textContent = filtered.length + " 条记录" + (pages ? " · 第 " + (historyPage+1) + " / " + pages + " 页" : "");
   document.getElementById("historyPrev").disabled = historyPage === 0;
@@ -4757,9 +5723,37 @@ function bindInstallation(){
 }
 if(typeof window!=="undefined") bindInstallation();
 async function init(){
+  bindThemeControl();
+  // Invoker Commands 复制按钮（含旧浏览器降级监听，确保只触发一次）
+  document.addEventListener("command", function(event){
+    if(event.command === "--copy") copyFromTarget(event.source, event.target);
+  }, true);
+  if(!("CommandEvent" in window)){
+    document.addEventListener("click", function(event){
+      if(event.defaultPrevented) return;
+      var button = event.target.closest('button[command="--copy"]');
+      if(!button) return;
+      var target = document.getElementById(button.getAttribute("commandfor"));
+      if(target) copyFromTarget(button, target);
+    });
+  }
+  if(typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)){
+    document.querySelectorAll('dialog[closedby="any"]').forEach(function(dialog){
+      var downOutside = false;
+      function isOutside(ev){
+        var r = dialog.getBoundingClientRect();
+        return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+      }
+      dialog.addEventListener("pointerdown", function(ev){ downOutside = ev.target === dialog && isOutside(ev); });
+      dialog.addEventListener("pointerup", function(ev){
+        if(downOutside && ev.target === dialog && isOutside(ev)) dialog.close();
+        downOutside = false;
+      });
+    });
+  }
   if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
     navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
-      document.getElementById("offlineState").textContent="离线题库已就绪，可断网答题、写草稿、看两种参考解法。运行 Python 样例与外部 OJ 需要联网。";
+      document.getElementById("offlineState").textContent="离线题库已就绪，可断网答题、写 C++ 草稿、查 STL 速查与看参考解法。外部 OJ 评测需要联网。";
     }).catch(()=>{document.getElementById("offlineState").textContent="离线缓存暂未就绪，请在联网时重新打开。";});
   }
   ["pointerdown","keydown","input","wheel","touchmove"].forEach(type=>document.addEventListener(type,studyActivity,{passive:true}));
@@ -4768,6 +5762,7 @@ async function init(){
   document.getElementById("deleteProfile").onclick = deleteCurrent;
   try{ validateBank(); }
   catch(e){ showStorageWarning("题库校验失败，请刷新或联系维护者：" + e.message); return; }
+  populateBankCategories();
   document.getElementById("btnCreateProfile").onclick = createProfile;
   document.getElementById("profileSelect").onchange = async function(){
     try{ if(!await activateProfile(this.value)) renderProfiles(); }
@@ -4777,6 +5772,30 @@ async function init(){
     var favorite = e.target.closest("[data-favorite]");
     if(favorite) toggleFavorite(favorite.dataset.favorite);
   });
+  document.getElementById("weakList").onclick = function(e){
+    var row = e.target.closest("[data-weak-cat]");
+    if(!row) return;
+    populateBankCategories();
+    document.getElementById("bankQuery").value = "";
+    document.getElementById("bankType").value = "all";
+    document.getElementById("bankCat").value = row.dataset.weakCat;
+    document.getElementById("bankStatus").value = "wrong";
+    go("bank");
+  };
+  document.addEventListener("keydown", function(e){
+    if(e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    var tag = e.target && e.target.tagName;
+    if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+    if(currentView === "choice" && choice.idx < choice.list.length){
+      if(!choice.revealed){
+        var map = {"1":0,"2":1,"3":2,"4":3,"a":0,"b":1,"c":2,"d":3};
+        var k = e.key.toLowerCase();
+        if(Object.prototype.hasOwnProperty.call(map, k)){ e.preventDefault(); chooseOpt(map[k]); }
+      }else if(e.key === "Enter" || e.key === "ArrowRight"){
+        e.preventDefault(); nextChoice();
+      }
+    }
+  });
   document.getElementById("historyBody").onclick = function(e){ var button = e.target.closest("[data-history]"); if(button) openQuestion(button.dataset.history); };
   ["historyQuery","historyDate","historyOrder"].forEach(function(id){
     document.getElementById(id).addEventListener(id === "historyQuery" ? "input" : "change", function(){ historyPage = 0; renderHistory(); });
@@ -4784,6 +5803,7 @@ async function init(){
   document.getElementById("bankQuery").oninput = renderBank;
   document.getElementById("bankOrder").onchange=renderBank;
   document.getElementById("bankType").onchange = renderBank;
+  document.getElementById("bankCat").onchange = renderBank;
   document.getElementById("bankStatus").onchange = renderBank;
   document.getElementById("bankResults").onclick = function(e){
     var button = e.target.closest("[data-question]");
@@ -4802,7 +5822,7 @@ async function init(){
     if(!leaveReviewQueue()) return;
     practice.cat = c.dataset.cat;
     practice.list = buildList(practice.cat);
-    practice.idx = 0; practice.level = ""; practice.catTally = {};
+    practice.idx = 0; practice.level = ""; practice.eventId = ""; practice.catTally = {};
     renderPractice();
   };
 
@@ -4932,6 +5952,7 @@ async function init(){
       saveDB();
     }else studyActivity();
   });
+  window.addEventListener("beforeunload", function(){ flushPendingDraftSave(); });
   window.addEventListener("pagehide", function(){ flushSession(); saveDB(); releaseLock(); });
   window.addEventListener("pageshow", function(e){ if(e.persisted) location.reload(); else resumeStudyTimer(); });
   window.addEventListener("storage", function(e){
@@ -4956,13 +5977,16 @@ async function init(){
 
 function renderBackupStatus(){
   var label = document.getElementById("backupStatus");
+  var banner = document.getElementById("backupBanner");
   var summary = "本地文件、localhost 和线上网址分别保存档案。清除网站数据或结束无痕会话会丢失记录。换设备时请带上导出的备份。";
+  var overdue = false;
   if(DB.lastExportDay){
     var days = Math.max(0, Math.round((Date.parse(today()) - Date.parse(DB.lastExportDay)) / 86400000));
     summary += days === 0 ? " 今天已发起过备份下载。" : " 距上次导出已 " + days + " 天。";
-    if(days >= 30) summary += " 建议现在备份。";
+    if(days >= 30){ summary += " 建议现在备份。"; overdue = true; }
   }else summary += " 此档案尚无导出记录。";
   label.textContent = summary;
+  if(banner) banner.classList.toggle("is-overdue", overdue);
 }
 
 function renameCurrent(){

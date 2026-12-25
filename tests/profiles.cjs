@@ -17,27 +17,13 @@ delete legacy.favorites; delete legacy.history; delete legacy.progress;
 legacy.done=[1]; legacy.wrong=[1]; legacy.qstat={1:{a:1,c:0}};
 legacy.daily={'2026-11-15':{answered:1,correct:0,seconds:60}};
 const server = http.createServer((req,res) => {
-  // Mirror the pinned browser runtime locally so CI can exercise real Python offline.
-  const runtimeFiles=['pyodide.js','pyodide.asm.js','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'];
-  if(runtimeFiles.some(name=>req.url==='/runtime/'+name)){
-    res.setHeader('Access-Control-Allow-Origin','*');
-    res.setHeader('Content-Type',req.url.endsWith('.wasm')?'application/wasm':req.url.endsWith('.js')?'text/javascript':'application/octet-stream');
-    res.end(fs.readFileSync(path.join(path.dirname(require.resolve('pyodide/package.json')),path.basename(req.url))));
-    return;
-  }
-  if(req.url==='/sample-frame.html' && !process.env.CSP_LIVE_RUNTIME){
-    const frame=fs.readFileSync(path.join(root,'sample-frame.html'),'utf8');
-    res.setHeader('Content-Type','text/html; charset=utf-8');
-    res.end(frame.replaceAll('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/',base+'/runtime/').replaceAll('https://cdn.jsdelivr.net',base));
-    return;
-  }
   if(req.url==='/downloads/CSP-helper-v1.0.apk'){
     res.setHeader('Content-Type','application/vnd.android.package-archive');
     fs.createReadStream(path.join(root,'downloads','CSP-helper-v1.0.apk')).pipe(res);
     return;
   }
   if(req.url==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);return;}
-  const assets=['sw.js','icon-192.png','icon-512.png','manifest.webmanifest','python-refs.js','paper.js','review.js','runner.js','sample-frame.html'];
+  const assets=['sw.js','icon-192.png','icon-512.png','manifest.webmanifest','cpp-tools.js','paper.js','review.js'];
   if(assets.includes(req.url.slice(1))){res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':req.url.endsWith('.png')?'image/png':req.url.endsWith('.webmanifest')?'application/manifest+json':'text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,req.url.slice(1))));return;}
   res.setHeader('Content-Type','text/html; charset=utf-8');
   res.end(req.url === '/seed' ? '<!doctype html><title>Test setup</title>' : html);
@@ -260,26 +246,34 @@ async function importData(page,data) {
     await page.setViewportSize({width:1280,height:900});await go(page,'bank');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await context.close();
   });
-  await check('Python executes published examples and reports wrong output independently of self review and OJ records',async()=>{
+  await check('C++14 templates, pitfall linter, OJ records and legacy Python backups isolate per profile',async()=>{
     const {page,context}=await setup();
-    await open(page,41);await page.selectOption('#studyLanguage','python');
-    const report=page.locator('#sampleRunnerMount pre');
-    async function run(code){
-      await page.fill('#studyCode',code);await page.getByRole('button',{name:'运行 Python 样例'}).click();
-      await page.waitForFunction(()=>/公开样例通过|运行失败|超时/.test(document.querySelector('#sampleRunnerMount pre').textContent),{},{timeout:95000});
-      return report.textContent();
-    }
-    assert.match(await run('print(0)'),/公开样例通过 0 \/ 2/);
-    assert.match(await run('import sys\nn,*h=map(int,sys.stdin.buffer.read().split())\nprint(max(min(h[i:j])*(j-i) for i in range(n) for j in range(i+1,n+1)))'),/公开样例通过 2 \/ 2/);
+    await open(page,41);
+    await page.selectOption('#cppTemplateSel','prefix');
+    await page.click('#insertTemplateBtn');
+    assert.match(await page.inputValue('#studyCode'),/vector<long long>/);
+    await page.click('[data-lint-cpp]');
+    assert.match(await page.textContent('.cpp-lint-report'),/未发现常见 C\+\+ 失分坑点/);
+    await page.fill('#studyCode','#include <bits/stdc++.h>\nusing namespace std;\nint main(){ int a[200000]; int n; cin >> n; cout << n << endl; return 0; }');
+    await page.click('[data-lint-cpp]');
+    const lintText=await page.textContent('.cpp-lint-report');
+    assert.match(lintText,/未关闭流同步/);assert.match(lintText,/endl/);assert.match(lintText,/200000/);assert.match(lintText,/32 位 int/);
     await page.click('[data-lv="ok"]');await go(page,'home');assert.equal(await page.textContent('#kAcc'),'0');
     await open(page,41);await page.selectOption('#ojVerdict','accepted');await page.fill('#ojReceipt','run-42');
-    await page.fill('#programNotes','注意等高柱');await page.selectOption('#studyLanguage','cpp');await page.fill('#studyCode','// C++ draft');
+    await page.fill('#programNotes','注意等高柱');await page.fill('#studyCode','// C++ draft');
     await page.reload();await ready(page);assert.equal(await page.inputValue('#ojReceipt'),'run-42');
-    assert.equal(await page.inputValue('#studyCode'),'// C++ draft');await page.selectOption('#studyLanguage','python');
-    assert.match(await page.inputValue('#studyCode'),/min\(h/);await go(page,'home');assert.equal(await page.textContent('#kAcc'),'1');
+    assert.equal(await page.inputValue('#studyCode'),'// C++ draft');
+    await go(page,'home');assert.equal(await page.textContent('#kAcc'),'1');
     const a=(await read(page)).id;await create(page,'独立草稿');await open(page,41);
     assert.equal(await page.inputValue('#programNotes'),'');assert.equal(await page.inputValue('#ojVerdict'),'none');
+    // Verify importing an older backup containing python/language:"python" fields remains compatible.
+    const legacyWithPy=JSON.parse(JSON.stringify(bank.blankDB()));
+    legacyWithPy.work={41:{notes:'旧版笔记',cpp:'// legacy cpp',python:'print(1)',language:'python',verdict:'partial',receipt:'#old',seconds:15}};
+    await go(page,'me');await importData(page,legacyWithPy);
+    await open(page,41);assert.equal(await page.inputValue('#studyCode'),'// legacy cpp');
+    assert.equal(await page.inputValue('#programNotes'),'旧版笔记');
     await select(page,a);await open(page,41);assert.equal(await page.inputValue('#programNotes'),'注意等高柱');
+    assert.equal(await page.inputValue('#studyCode'),'// C++ draft');
     await context.close();
   });
   await check('mixed wrong queue resumes the answered step after reload and counts repeated misses',async()=>{
@@ -418,7 +412,8 @@ async function importData(page,data) {
     await page.getByLabel('修改本次自评').selectOption('ok');
     let state=await read(page);assert.equal(state.db.history.length,1);
     assert.deepEqual(state.db.qstat[1],{a:1,c:1});assert.deepEqual(state.db.wrong,[]);
-    await page.getByLabel('参考语言').selectOption('Python');assert.match(await page.textContent('.code-block'),/skips/);
+    assert.ok(await page.locator('#refCodeBlock .tok-kw').count()>0);
+    assert.equal(await page.textContent('#refCodeBlock'),bank.byId(1).code);
     await page.click('#btnNext');await page.click('#btnAgain');
     assert.equal((await read(page)).progress.practice.ids.length,1);
     await go(page,'home');await page.click('#startPractice');
@@ -430,12 +425,15 @@ async function importData(page,data) {
     }
     await context.close();
   });
-  await check('offline relaunch restores the same profile, question, and Python reference',async()=>{
+  await check('offline relaunch restores the same profile, question, highlighted C++14 reference and C++ tools',async()=>{
     const {page,context}=await setup();await open(page,42);await page.click('[data-lv="mid"]');
     await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
     await context.setOffline(true);await page.reload();await ready(page);
     assert.equal((await read(page)).progress.practice.level,'mid');
-    await page.getByLabel('参考语言').selectOption('Python');assert.match(await page.textContent('.code-block'),/def visit/);
+    assert.ok(await page.locator('#refCodeBlock .tok-kw').count()>0);
+    assert.equal(await page.textContent('#refCodeBlock'),bank.byId(42).code);
+    await page.click('#insertTemplateBtn');await page.click('[data-lint-cpp]');
+    assert.match(await page.textContent('.cpp-lint-report'),/未发现常见 C\+\+ 失分坑点/);
     await page.fill('#programNotes','offline');await page.reload();await ready(page);
     assert.equal(await page.inputValue('#programNotes'),'offline');await context.close();
   });
@@ -467,6 +465,55 @@ async function importData(page,data) {
     }
     await page.selectOption('#bankType','all');await page.fill('#bankQuery','202406');
     assert.equal(await page.locator('#bankResults [data-question]').count(),5);
+    await context.close();
+  });
+  await check('multi-paper 202406 mock, C++14 editor shortcuts, STL dialog, incremental updates, filters and 3-state theme',async()=>{
+    const {context,page}=await setup();
+    await page.selectOption('#paperSelect','202406');
+    assert.match(await page.textContent('#paperPanel'),/2024 年 6 月 CSP/);
+    await page.click('#paperAction');
+    await page.fill('[data-score="0"]','100');await page.locator('[data-score="0"]').dispatchEvent('change');
+    await page.reload();await ready(page);
+    assert.match(await page.textContent('#paperPanel'),/2024 年 6 月 CSP/);
+    assert.equal(await page.inputValue('[data-score="0"]'),'100');
+    await open(page,41);
+    await page.selectOption('#cppTemplateSel','dijkstra');
+    await page.click('#insertTemplateBtn');
+    assert.match(await page.inputValue('#studyCode'),/priority_queue/);
+    await page.fill('#studyCode','int main() {');await page.focus('#studyCode');
+    await page.keyboard.press('End');await page.keyboard.press('Enter');await page.keyboard.type('return 0;');
+    assert.equal(await page.inputValue('#studyCode'),'int main() {\n    return 0;');
+    await page.keyboard.press('Shift+Tab');assert.equal(await page.inputValue('#studyCode'),'int main() {\nreturn 0;');
+    await page.click('[data-lint-cpp]');
+    assert.match(await page.textContent('.cpp-lint-report'),/缺少 #include/);
+    await page.fill('#studyCode','#include <bits/stdc++.h>\nusing namespace std;\nint main(){\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    return 0;\n}');
+    assert.equal(await page.getAttribute('.cpp-lint-report','data-stale'),'true');
+    await page.click('[data-lint-cpp]');
+    assert.equal(await page.getAttribute('.cpp-lint-report','data-stale'),null);
+    assert.match(await page.textContent('.cpp-lint-report'),/未发现常见 C\+\+ 失分坑点/);
+    // Incremental favorite & assess keep the study panel and lint report intact
+    await page.click('[data-favorite="41"]');await page.click('[data-lv="mid"]');
+    assert.match(await page.textContent('.cpp-lint-report'),/未发现常见 C\+\+ 失分坑点/);
+    // STL cheatsheet modal dialog opens, highlights code blocks, and closes cleanly
+    await page.click('[data-open-stl]');
+    assert.equal(await page.evaluate(()=>document.getElementById('stlDialog').open),true);
+    assert.ok(await page.locator('#stlDialog .stl-card pre .tok-kw').count()>0);
+    await page.click('#stlDialog button[type="submit"]');
+    assert.equal(await page.evaluate(()=>document.getElementById('stlDialog').open),false);
+    await page.selectOption('#ojVerdict','accepted');
+    await go(page,'choice');await page.keyboard.press('a');assert.equal(await page.locator('[data-opt="0"]').isDisabled(),true);
+    await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>choice.idx),1);
+    await page.click('#btnPrevChoice');assert.equal(await page.evaluate(()=>choice.idx),0);
+    await go(page,'home');await page.click('[data-weak-cat]');
+    assert.equal(await page.evaluate(()=>currentView),'bank');assert.equal(await page.inputValue('#bankStatus'),'wrong');
+    await page.selectOption('#bankCat','all');await page.selectOption('#bankStatus','ac');
+    assert.equal(await page.locator('#bankResults [data-question]').count(),1);
+    await go(page,'me');await page.selectOption('#themeSelect','dark');
+    assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'dark');
+    await page.reload();await ready(page);
+    assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'dark');
+    await page.selectOption('#themeSelect','system');
+    assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'light dark');
     await context.close();
   });
   assert.deepEqual(errors,[],'browser console exceptions');

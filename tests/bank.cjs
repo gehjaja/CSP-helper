@@ -21,11 +21,49 @@ for(const q of context.BANK){
 for(let id=1;id<=context.BANK.length;id++)assert.ok(context.byId(id));
 for(let id=1;id<=56;id++)assert.ok(context.byId('c'+id));
 console.log('Bank structure, stable ids, categories, options, answer indices and required fields passed: 127 questions.');
+const cppToolsSrc = fs.readFileSync(path.join(__dirname,'../cpp-tools.js'),'utf8');
+vm.runInContext(cppToolsSrc, context);
+const templates = vm.runInContext('CPP_TEMPLATES', context);
+const tplEntries = Object.entries(templates);
+assert.ok(tplEntries.length >= 6, 'expected at least 6 C++14 templates');
+for(const [key, tpl] of tplEntries){
+  assert.ok(tpl.label && tpl.code && tpl.code.includes('int main()'), 'invalid template ' + key);
+}
+function unescapeHtml(s){
+  return s.replace(/<[^>]+>/g,'').replace(/&quot;/g,'"').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&');
+}
+for(const q of context.BANK){
+  const hi = context.highlightCpp(q.code);
+  assert.ok(hi.includes('tok-kw'), 'missing keyword tokens on ' + q.id);
+  assert.equal(unescapeHtml(hi), q.code, 'lossy C++ highlight on ' + q.id);
+}
+assert.equal(context.lintCppCode('', null).ok, false);
+assert.equal(context.lintCppCode(templates.basic.code, null).ok, true);
+assert.equal(context.lintCppCode(templates.getline.code, null).ok, true);
+const badLint = context.lintCppCode(
+  '#include <bits/stdc++.h>\nusing namespace std;\nint main(){ int a[200000]; memset(a,1,sizeof(a)); int n; scanf("%d", n); cin >> n; string s; getline(cin, s); cout << pow(2, n) << s.size() - 1 << endl; return 0; }',
+  {desc:'n <= 10^9', input:'', output:'', limit:'', hint:''}
+);
+assert.equal(badLint.ok, false);
+const badTitles = badLint.items.map(i=>i.title).join('\n');
+for(const pat of [/sync_with_stdio|未关闭流同步/, /endl/, /200000/, /32 位 int/, /memset/, /getline/, /pow/, /size\(\) - 1/, /scanf/]){
+  assert.match(badTitles, pat, 'linter missed ' + pat);
+}
+const staticArrLint = context.lintCppCode('#include <bits/stdc++.h>\nusing namespace std;\nint main(){ ios::sync_with_stdio(false); cin.tie(nullptr); static int a[200000]; cout << a[0] << "\\n"; return 0; }', null);
+assert.equal(staticArrLint.ok, true, 'static local array should not trigger stack overflow warning');
+console.log('C++14 templates, lossless syntax highlighter (71 solutions), and pitfall linter passed.');
+
 const compiler = process.env.CXX;
 if(compiler){
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),'ziyong12-bank-'));
   let samples=0;
   try{
+    for(const [key, tpl] of tplEntries){
+      const src=path.join(temp,'tpl_'+key+'.cpp'), bin=path.join(temp,'tpl_'+key+(process.platform==='win32'?'.exe':''));
+      fs.writeFileSync(src,tpl.code);
+      const compile=spawnSync(compiler,['-std=c++14','-O2','-Wall','-Wextra',src,'-o',bin],{encoding:'utf8',timeout:30000});
+      assert.equal(compile.status,0,'compile template '+key+': '+compile.stderr);
+    }
     for(const q of context.BANK){
       const source=path.join(temp,q.id+'.cpp'), binary=path.join(temp,q.id+(process.platform==='win32'?'.exe':''));
       fs.writeFileSync(source,q.code);
@@ -44,28 +82,11 @@ if(compiler){
         samples++;
       }
     }
-    console.log('All 71 C++14 programs compiled; '+samples+' sample cases passed.');
+    console.log('All 71 C++14 programs + '+tplEntries.length+' templates compiled; '+samples+' sample cases passed.');
   }finally{
     // Delete only the exact directory returned by mkdtemp, under the system temp root.
     assert.equal(path.dirname(path.resolve(temp)),path.resolve(os.tmpdir()));
     assert.ok(path.basename(temp).startsWith('ziyong12-bank-'));
     fs.rmSync(temp,{recursive:true,force:true});
   }
-}
-
-if(process.env.PYTHON){
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'../python-refs.js'),'utf8'),context);
-  const refs=vm.runInContext('pythonRefs',context);
-  const runner=fs.readFileSync(path.join(__dirname,'../runner.js'),'utf8');
-  vm.runInContext(runner,context);
-  let count=0;
-  for(const q of context.BANK){
-    for(const sample of q.samples){
-      const run=spawnSync(process.env.PYTHON,['-c',refs[q.id]],{input:sample.in+'\n',encoding:'utf8',timeout:5000});
-      assert.equal(run.status,0,'Python '+q.id+' '+run.stderr);
-      assert.ok(context.matchesSample(q,run.stdout,sample.out),'Python output '+q.id+' '+run.stdout);
-      count++;
-    }
-  }
-  console.log('All Python references passed '+count+' samples.');
 }
