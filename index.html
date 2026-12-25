@@ -577,6 +577,74 @@ h1,h2,h3{text-wrap:balance;}
 .lint-ok{border-left-color:var(--ok);}
 .lint-ok strong{color:var(--ok);}
 
+/* ---- 本地 C++14 离线评测结果 ---- */
+.judge-status-bar{
+  display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+  margin:2px 0 6px;line-height:1.5;flex-wrap:wrap;
+}
+.judge-status-bar code{
+  font-family:var(--mono);font-size:11.5px;padding:1px 5px;border-radius:4px;
+  background:var(--card-2);border:1px solid var(--line);color:var(--text);
+}
+.judge-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--muted);}
+.judge-dot.ok{background:var(--ok);}
+.judge-dot.warn{background:var(--warn);}
+.cpp-judge-report{
+  margin-top:8px;padding:11px 12px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--card-2);
+  display:flex;flex-direction:column;gap:9px;
+}
+.cpp-judge-report[data-state="ok"]{
+  border-color:color-mix(in srgb,var(--ok) 48%,var(--line));
+  background:color-mix(in srgb,var(--ok) 7%,var(--card-2));
+}
+.cpp-judge-report[data-state="warn"]{
+  border-color:color-mix(in srgb,var(--warn) 48%,var(--line));
+  background:color-mix(in srgb,var(--warn) 6%,var(--card-2));
+}
+.cpp-judge-report[data-state="bad"]{
+  border-color:color-mix(in srgb,var(--bad) 50%,var(--line));
+  background:color-mix(in srgb,var(--bad) 7%,var(--card-2));
+}
+.cpp-judge-report[data-stale="true"]{opacity:.72;}
+.judge-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.judge-badge,.judge-pill{
+  display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;
+  font-size:12px;font-weight:650;
+}
+.judge-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);}
+.judge-warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);}
+.judge-bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad);}
+.judge-meta{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.judge-sec-title{font-size:12px;font-weight:650;color:var(--muted);margin-bottom:4px;}
+.judge-pre{
+  margin:0;padding:8px 10px;border-radius:7px;border:1px solid var(--line);
+  background:var(--card);font-family:var(--mono);font-size:12px;line-height:1.5;
+  white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;
+}
+.judge-cases{display:flex;flex-direction:column;gap:7px;}
+.judge-case{
+  padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);
+}
+.judge-case-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;}
+.judge-case-right{display:inline-flex;align-items:center;gap:8px;}
+.judge-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.judge-diff-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:7px;}
+.judge-io-block{margin-top:6px;}
+.judge-diff-grid .judge-io-block{margin-top:0;}
+.judge-io-block > span{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:3px;}
+.custom-judge{
+  margin-top:8px;padding:9px 11px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--card-2);
+}
+.custom-judge summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--brand-text);}
+.custom-judge-body{margin-top:8px;}
+.custom-judge-body label{margin:0 0 5px!important;font-size:12.5px!important;color:var(--muted);}
+.custom-judge-body textarea{font-family:var(--mono);font-size:12.5px;background:var(--card);}
+@media (min-width:720px){
+  .judge-diff-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+
 /* ---- C++ 语法高亮 ---- */
 .tok-kw{color:var(--tok-kw);font-weight:600;}
 .tok-type{color:var(--tok-type);}

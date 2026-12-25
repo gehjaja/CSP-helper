@@ -387,20 +387,247 @@ function openStlDialog(){
   }
 }
 
+let localJudgeProbePromise = null;
+
+function probeLocalJudge(force){
+  if(!force && localJudgeProbePromise) return localJudgeProbePromise;
+  if(typeof fetch !== "function" || typeof location === "undefined" || !/^https?:$/.test(location.protocol)){
+    localJudgeProbePromise = Promise.resolve({available: false, staticMode: true, version: "", bundled: false, hint: ""});
+    return localJudgeProbePromise;
+  }
+  localJudgeProbePromise = (async () => {
+    try{
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+      const res = await fetch("/api/judge/status", {
+        method: "GET",
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if(timer) clearTimeout(timer);
+      if(!res.ok) return {available: false, staticMode: true, version: "", bundled: false, hint: ""};
+      const ct = res.headers.get("content-type") || "";
+      if(!ct.includes("application/json")) return {available: false, staticMode: true, version: "", bundled: false, hint: ""};
+      const data = await res.json();
+      return {
+        available: Boolean(data && data.available),
+        staticMode: false,
+        bundled: Boolean(data && data.bundled),
+        version: String((data && data.version) || ""),
+        mode: String((data && data.mode) || ""),
+        hint: String((data && data.hint) || "")
+      };
+    }catch{
+      return {available: false, staticMode: true, version: "", bundled: false, hint: ""};
+    }
+  })();
+  return localJudgeProbePromise;
+}
+
+async function runLocalJudge(code, cases, timeoutMs){
+  const res = await fetch("/api/judge/run", {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSP-Judge": "1"
+    },
+    body: JSON.stringify({
+      code: String(code || ""),
+      cases,
+      timeoutMs: timeoutMs || 2000
+    })
+  });
+  if(!res.ok) throw new Error("本地评测服务返回 HTTP " + res.status);
+  return await res.json();
+}
+
+const JUDGE_BADGE_LABELS = {
+  AC: "AC · 样例全部通过",
+  WA: "WA · 输出不匹配",
+  CE: "CE · 编译错误",
+  RE: "RE · 运行错误",
+  TLE: "TLE · 运行超时",
+  OK: "运行完成",
+  NO_COMPILER: "未检测到 g++"
+};
+
+function renderJudgeReportHtml(data, isCustom){
+  const st = data.status || "RE";
+  const tone = (st === "AC" || st === "OK") ? "ok" : (st === "WA" || st === "TLE" ? "warn" : "bad");
+  const title = JUDGE_BADGE_LABELS[st] || st;
+  const metaParts = [];
+  if(!isCustom && data.total > 0) metaParts.push("样例通过 " + data.passed + " / " + data.total);
+  if(Number.isFinite(data.compileMs) && data.compileMs > 0) metaParts.push("编译 " + data.compileMs + " ms");
+  if(Number.isFinite(data.maxTimeMs) && data.results && data.results.length) metaParts.push("最大耗时 " + data.maxTimeMs + " ms");
+
+  let html = '<div class="judge-head">' +
+    '<span class="judge-badge judge-' + tone + '">' + cppEscapeHtml(title) + '</span>' +
+    (metaParts.length ? '<span class="judge-meta">' + cppEscapeHtml(metaParts.join(" · ")) + '</span>' : '') +
+  '</div>';
+
+  if(data.compileOutput){
+    const label = st === "CE" || st === "NO_COMPILER" ? "编译器输出" : "编译器警告（-Wall -Wextra）";
+    html += '<div class="judge-sec"><div class="judge-sec-title">' + label + '</div>' +
+      '<pre class="judge-pre">' + cppEscapeHtml(data.compileOutput) + '</pre></div>';
+  }
+
+  if(Array.isArray(data.results) && data.results.length){
+    html += '<div class="judge-cases">' + data.results.map(r => {
+      const rTone = (r.status === "AC" || r.status === "OK") ? "ok" : (r.status === "WA" || r.status === "TLE" ? "warn" : "bad");
+      const name = isCustom ? "自定义输入" : ("样例 " + (r.index + 1));
+      let detail = "";
+      if(isCustom){
+        detail += '<div class="judge-io-block"><span>程序输出（stdout）</span><pre class="judge-pre">' +
+          cppEscapeHtml(r.stdout !== "" ? r.stdout : "（无输出）") + '</pre></div>';
+        if(r.stderr){
+          detail += '<div class="judge-io-block"><span>标准错误（stderr）</span><pre class="judge-pre">' + cppEscapeHtml(r.stderr) + '</pre></div>';
+        }
+      }else if(r.status === "WA"){
+        detail += '<div class="judge-diff-grid">' +
+          '<div class="judge-io-block"><span>期望输出</span><pre class="judge-pre">' + cppEscapeHtml(r.expected || "") + '</pre></div>' +
+          '<div class="judge-io-block"><span>实际输出</span><pre class="judge-pre">' + cppEscapeHtml(r.stdout !== "" ? r.stdout : "（无输出）") + '</pre></div>' +
+        '</div>';
+      }else if(r.status === "RE"){
+        detail += '<div class="judge-io-block"><span>退出码 ' + cppEscapeHtml(String(r.exitCode ?? "")) + '</span>' +
+          (r.stderr ? '<pre class="judge-pre">' + cppEscapeHtml(r.stderr) + '</pre>' : '') + '</div>';
+      }else if(r.status === "TLE"){
+        detail += '<div class="judge-io-block"><span>超过 2 秒时间限制，进程已终止。</span></div>';
+      }
+      return '<div class="judge-case judge-case-' + rTone + '">' +
+        '<div class="judge-case-top"><strong>' + name + '</strong>' +
+          '<span class="judge-case-right"><span class="judge-pill judge-' + rTone + '">' + cppEscapeHtml(r.status) + '</span>' +
+          '<span class="judge-time">' + cppEscapeHtml(String(r.timeMs)) + ' ms</span></span></div>' +
+        detail +
+      '</div>';
+    }).join("") + '</div>';
+  }
+  return html;
+}
+
 function mountCppTools(q, mount){
   const editor = document.getElementById("studyCode");
   if(!mount || !editor) return;
+  const hasSamples = Array.isArray(q.samples) && q.samples.length > 0;
   mount.innerHTML =
     '<div class="runner-bar">' +
+      '<button type="button" class="btn-tool primary" data-run-cpp hidden>▶ 本地编译测样例</button>' +
       '<button type="button" class="btn-tool primary" data-lint-cpp>C++ 常见坑点自检</button>' +
       '<button type="button" class="btn-tool" data-copy-oj>复制代码并去 OJ ↗</button>' +
       '<button type="button" class="btn-tool" data-open-stl>C++ / STL 速查</button>' +
     '</div>' +
+    '<div class="judge-status-bar" data-judge-status></div>' +
+    '<div class="cpp-judge-report" aria-live="polite" hidden></div>' +
+    '<details class="custom-judge" data-custom-judge hidden>' +
+      '<summary>本地自定义输入调试（C++14 g++）</summary>' +
+      '<div class="custom-judge-body">' +
+        '<label for="customJudgeInput">标准输入（stdin）</label>' +
+        '<textarea id="customJudgeInput" rows="3" spellcheck="false" placeholder="粘贴任意测试输入，点击下方本地编译运行"></textarea>' +
+        '<div class="runner-bar" style="margin:8px 0 0">' +
+          '<button type="button" class="btn-tool primary" data-run-custom-cpp>▶ 编译并运行自定义输入</button>' +
+        '</div>' +
+        '<div class="cpp-judge-report custom-judge-output" aria-live="polite" hidden></div>' +
+      '</div>' +
+    '</details>' +
     '<div class="cpp-lint-report" aria-live="polite" hidden></div>';
+
+  const runBtn = mount.querySelector("[data-run-cpp]");
   const lintBtn = mount.querySelector("[data-lint-cpp]");
   const ojBtn = mount.querySelector("[data-copy-oj]");
   const stlBtn = mount.querySelector("[data-open-stl]");
+  const statusBar = mount.querySelector("[data-judge-status]");
+  const judgeReport = mount.querySelector(".cpp-judge-report");
+  const customDetails = mount.querySelector("[data-custom-judge]");
+  const customInput = mount.querySelector("#customJudgeInput");
+  const customRunBtn = mount.querySelector("[data-run-custom-cpp]");
+  const customReport = mount.querySelector(".custom-judge-output");
   const report = mount.querySelector(".cpp-lint-report");
+
+  let busy = false;
+  function setBusy(flag){
+    busy = flag;
+    if(runBtn) runBtn.disabled = flag;
+    if(customRunBtn) customRunBtn.disabled = flag;
+  }
+
+  probeLocalJudge().then(info => {
+    if(!mount.isConnected) return;
+    if(info.available){
+      const label = info.bundled ? "离线内置 g++ 已就绪" : "本机 C++14 编译器已就绪";
+      statusBar.innerHTML = '<span class="judge-dot ok" aria-hidden="true"></span><span>' +
+        cppEscapeHtml(label + (info.version ? " · " + info.version : "")) + '</span>';
+      if(hasSamples){
+        runBtn.hidden = false;
+        lintBtn.classList.remove("primary");
+      }
+      customDetails.hidden = false;
+      if(hasSamples && !customInput.value) customInput.value = q.samples[0].in;
+    }else if(!info.staticMode && info.hint){
+      statusBar.innerHTML = '<span class="judge-dot warn" aria-hidden="true"></span><span>' + cppEscapeHtml(info.hint) + '</span>';
+    }else{
+      statusBar.innerHTML = '<span class="judge-dot muted" aria-hidden="true"></span><span>纯静态网页模式 · 使用 Windows 离线版（内置 g++）或本机运行 <code>npm run oj</code> 即可开启本地 C++14 编译评测</span>';
+    }
+  });
+
+  runBtn.onclick = async () => {
+    if(busy) return;
+    const code = editor.value;
+    if(!code.trim()){
+      judgeReport.hidden = false;
+      judgeReport.dataset.state = "warn";
+      judgeReport.innerHTML = renderJudgeReportHtml({status: "CE", compileOutput: "请先编写 C++14 代码或点击上方「插入」填入模板。", results: []}, false);
+      return;
+    }
+    setBusy(true);
+    runBtn.textContent = "编译运行中…";
+    judgeReport.hidden = false;
+    delete judgeReport.dataset.stale;
+    judgeReport.dataset.state = "running";
+    judgeReport.innerHTML = '<div class="judge-meta">正在调用 g++ -std=c++14 -O2 编译并运行 ' + q.samples.length + ' 组公开样例…</div>';
+    try{
+      const data = await runLocalJudge(code, q.samples.map(s => ({in: s.in, out: s.out})), 2000);
+      if(!mount.isConnected) return;
+      judgeReport.dataset.state = data.status === "AC" ? "ok" : (data.status === "WA" || data.status === "TLE" ? "warn" : "bad");
+      judgeReport.innerHTML = renderJudgeReportHtml(data, false);
+    }catch(err){
+      if(!mount.isConnected) return;
+      judgeReport.dataset.state = "bad";
+      judgeReport.innerHTML = renderJudgeReportHtml({status: "RE", compileOutput: "无法连接本地评测服务：" + (err.message || err), results: []}, false);
+    }finally{
+      setBusy(false);
+      if(mount.isConnected) runBtn.textContent = "▶ 本地编译测样例";
+    }
+  };
+
+  customRunBtn.onclick = async () => {
+    if(busy) return;
+    const code = editor.value;
+    if(!code.trim()){
+      customReport.hidden = false;
+      customReport.dataset.state = "warn";
+      customReport.innerHTML = renderJudgeReportHtml({status: "CE", compileOutput: "请先在上方编写 C++14 代码。", results: []}, true);
+      return;
+    }
+    setBusy(true);
+    customRunBtn.textContent = "编译运行中…";
+    customReport.hidden = false;
+    delete customReport.dataset.stale;
+    customReport.dataset.state = "running";
+    customReport.innerHTML = '<div class="judge-meta">正在编译并运行自定义输入…</div>';
+    try{
+      const data = await runLocalJudge(code, [{in: customInput.value}], 2000);
+      if(!mount.isConnected) return;
+      customReport.dataset.state = data.status === "OK" ? "ok" : (data.status === "TLE" ? "warn" : "bad");
+      customReport.innerHTML = renderJudgeReportHtml(data, true);
+    }catch(err){
+      if(!mount.isConnected) return;
+      customReport.dataset.state = "bad";
+      customReport.innerHTML = renderJudgeReportHtml({status: "RE", compileOutput: "无法连接本地评测服务：" + (err.message || err), results: []}, true);
+    }finally{
+      setBusy(false);
+      if(mount.isConnected) customRunBtn.textContent = "▶ 编译并运行自定义输入";
+    }
+  };
 
   lintBtn.onclick = () => {
     const res = lintCppCode(editor.value, q);
@@ -438,5 +665,7 @@ function mountCppTools(q, mount){
   stlBtn.onclick = openStlDialog;
   editor.addEventListener("input", () => {
     if(!report.hidden) report.dataset.stale = "true";
+    if(!judgeReport.hidden) judgeReport.dataset.stale = "true";
+    if(!customReport.hidden) customReport.dataset.stale = "true";
   });
 }
