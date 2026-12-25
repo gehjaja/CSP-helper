@@ -4,9 +4,9 @@ const archiveRefs={
 15:"https://blog.51cto.com/wydxry/3085275",17:"https://blog.51cto.com/u_16173351/6573265",19:"https://www.cnblogs.com/wydxry/p/10732321.html",20:"https://www.cnblogs.com/wydxry/p/10730131.html",21:"https://kaitolab.net/blog/csp-202009-1/"};
 function problemRef(q){
   if(q.sourceUrl)return q.sourceUrl;
-  if(archiveRefs[q.id])return archiveRefs[q.id];
-  const m=q.source.match(/(\d{6})-(\d)/);
-  return "https://oj.shumeng.tech/p/CSP"+m[1]+"ABCDE"[Number(m[2])-1];
+  if(!q.custom && archiveRefs[q.id])return archiveRefs[q.id];
+  const m=(q.source||"").match(/(\d{6})-(\d)/);
+  return m ? "https://oj.shumeng.tech/p/CSP"+m[1]+"ABCDE"[Number(m[2])-1] : "";
 }
 const MOCK_PAPERS={
   "202403":{label:"2024 年 3 月 CSP",names:["词频统计","相似度计算","化学方程式配平","十滴水","文件夹合并"]},

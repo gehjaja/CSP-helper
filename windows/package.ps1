@@ -4,7 +4,7 @@ $root = Split-Path $PSScriptRoot
 $site = Join-Path $OutputDir 'site'
 New-Item -ItemType Directory -Force -Path $site | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-foreach ($name in 'index.html','cpp-tools.js','paper.js','review.js','icon-192.png','icon-512.png','manifest.webmanifest','sw.js') {
+foreach ($name in 'index.html','cpp-tools.js','custom-bank.js','paper.js','review.js','icon-192.png','icon-512.png','manifest.webmanifest','sw.js') {
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination $site
 }
 function Replace-Text($name,$old,$new) {

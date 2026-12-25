@@ -367,6 +367,11 @@ h1,h2,h3{text-wrap:balance;}
 }
 .slot-badge.slot-3{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);}
 .slot-badge.slot-4,.slot-badge.slot-5{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);}
+.slot-badge.slot-custom{
+  background:color-mix(in srgb,var(--tok-pre) 14%,transparent);
+  color:var(--tok-pre);
+  border:1px solid color-mix(in srgb,var(--tok-pre) 32%,transparent);
+}
 .status-pill{
   display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;
   font-size:11.5px;font-weight:600;background:var(--card);border:1px solid var(--line);color:var(--muted);
@@ -835,13 +840,113 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
+/* ============ 自定义题库工作台 ============ */
+.prob-title-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.prob-title-row .prob-title-actions{margin-bottom:0;}
+.prob-title-actions .favorite-btn{margin:0;flex-shrink:0;}
+.custom-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.custom-fieldset{border:none;padding:0;margin:0 0 14px;min-width:0;max-width:100%;}
+.custom-fieldset legend{font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:8px;padding:0;}
+.radio-pills{display:flex;gap:8px;flex-wrap:wrap;}
+.radio-pill{
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  padding:8px 13px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--card-2);
+  font-size:13.5px;font-weight:550;color:var(--text);max-width:100%;
+  transition:border-color .15s,background .15s;
+}
+.radio-pill input{margin:0;accent-color:var(--brand);}
+.radio-pill:has(input:checked){
+  border-color:var(--brand);background:var(--brand-soft);color:var(--brand-text);
+}
+.radio-pill:has(input:disabled){opacity:.6;cursor:not-allowed;}
+.custom-form .field{margin-bottom:13px;min-width:0;}
+.custom-form .field > label{display:block;font-size:13.5px;font-weight:600;margin-bottom:5px;}
+.custom-form .req-mark{color:var(--bad);margin-left:2px;}
+.custom-form .field-hint{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;line-height:1.5;overflow-wrap:anywhere;}
+.custom-form input[type="text"],
+.custom-form input[type="url"],
+.custom-form select,
+.custom-form textarea{
+  width:100%;max-width:100%;padding:10px 12px;border:1px solid var(--line);
+  border-radius:var(--radius-sm);background:var(--card-2);color:inherit;font:inherit;
+}
+.custom-form textarea{resize:vertical;line-height:1.55;}
+.custom-form .mono-input{font-family:var(--mono);font-size:13px;tab-size:4;}
+.custom-form :is(:user-invalid, .user-invalid-fallback){
+  border-color:var(--bad);
+  background:color-mix(in srgb,var(--bad) 6%,var(--card-2));
+}
+.form-error-banner{
+  margin:0 0 14px;padding:10px 12px;border-radius:var(--radius-sm);
+  border:1px solid color-mix(in srgb,var(--bad) 55%,var(--line));
+  background:color-mix(in srgb,var(--bad) 9%,var(--card));
+  color:var(--bad);font-size:13.5px;font-weight:550;line-height:1.55;
+}
+.form-grid-2{display:grid;grid-template-columns:1fr;gap:12px;}
+.form-grid-2 .field{margin-bottom:0;}
+.form-grid-2 + .field,.form-grid-2 + .form-grid-2,.form-grid-2 + .custom-fieldset{margin-top:13px;}
+.sample-edit-wrap{margin:14px 0;}
+.sample-edit-wrap-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.sample-edit-wrap-head > span{font-size:13.5px;font-weight:600;}
+.sample-edit-row{
+  padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  background:var(--card-2);margin-bottom:8px;
+}
+.sample-edit-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12.5px;font-weight:600;color:var(--muted);}
+.sample-edit-grid{display:grid;grid-template-columns:1fr;gap:8px;}
+.sample-edit-grid .field{margin:0;}
+.sample-edit-grid label{display:block;font-size:12px;font-weight:600;color:var(--muted);}
+.sample-edit-grid textarea{margin-top:4px;font-family:var(--mono);font-size:12.5px;background:var(--card);}
+.custom-form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;}
+.custom-form-actions .btn{flex:1 1 180px;margin:0;}
+.custom-form-actions .btn.ghost{flex:0 1 auto;width:auto;padding:12px 18px;}
+.custom-pack-file-label{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
+  min-block-size:36px;padding:7px 14px;border-radius:var(--radius-sm);
+  border:1px solid var(--brand);background:var(--brand-soft);color:var(--brand-text);
+  font-size:13.5px;font-weight:600;
+}
+.custom-pack-file-label input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;}
+.custom-pack-file-label:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px;}
+.custom-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  background:var(--card-2);margin-top:8px;
+}
+.custom-item-main{min-width:0;flex:1 1 220px;}
+.custom-item-main strong{display:block;font-size:14.5px;font-weight:600;overflow-wrap:anywhere;line-height:1.45;}
+.custom-item-sub{display:block;font-size:12.5px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere;}
+.custom-item-actions{display:flex;gap:6px;flex-wrap:wrap;max-width:100%;}
+.guide-details{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card-2);padding:10px 12px;}
+.guide-details summary{cursor:pointer;font-size:14px;font-weight:650;color:var(--brand-text);list-style:none;}
+.guide-details summary::-webkit-details-marker{display:none;}
+.guide-details summary::before{content:"▸ ";display:inline-block;transition:transform .15s;}
+.guide-details[open] summary::before{content:"▾ ";}
+.guide-body{margin-top:10px;font-size:13.5px;line-height:1.65;color:var(--text);}
+.guide-body ol,.guide-body ul{margin:6px 0 10px;padding-left:20px;}
+.guide-body li+li{margin-top:5px;}
+.guide-body code{font-family:var(--mono);font-size:12.5px;padding:1px 5px;border-radius:4px;background:var(--card);border:1px solid var(--line);}
+.schema-wrap{overflow-x:auto;margin:8px 0 12px;-webkit-overflow-scrolling:touch;}
+.schema-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:460px;}
+.schema-table th,.schema-table td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;}
+.schema-table th{color:var(--muted);font-weight:600;background:var(--card);}
+.guide-pre-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0 6px;}
+.guide-pre-head span{font-size:13px;font-weight:650;color:var(--text);}
+.guide-pre{
+  margin:0;padding:11px 12px;border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--card);
+  font-family:var(--mono);font-size:12px;line-height:1.55;
+  max-height:280px;overflow:auto;white-space:pre;
+}
+
 /* ============ 悬停、响应式与无障碍 ============ */
 @media (hover:hover){
   .kbd-hint{display:inline;}
   .btn:not(:disabled):hover{background:var(--brand-hover);}
   .btn.ghost:not(:disabled):hover{background:var(--card-2);border-color:color-mix(in srgb,var(--brand) 40%,var(--line));}
   .btn.danger:not(:disabled):hover{background:color-mix(in srgb,var(--bad) 8%,var(--card));}
-  .release-links a:hover,.paper-q-btn:not(:disabled):hover,.bank-result:hover,.resource-link:hover,.weak-row:hover,.copy-button:hover,.btn-tool:not(:disabled):hover{
+  .release-links a:hover,.paper-q-btn:not(:disabled):hover,.bank-result:hover,.resource-link:hover,.weak-row:hover,.copy-button:hover,.btn-tool:not(:disabled):hover,.radio-pill:hover{
     border-color:var(--brand);
   }
   .chip:not(.active):hover,.assess-btn:hover,.opt:not(:disabled):hover,.favorite-btn:hover{
@@ -864,7 +969,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
   .kpi{padding:18px;}
   .kpi .k-value{font-size:28px;}
   .home-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
-  .oj-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .oj-grid,.form-grid-2,.sample-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
   #page-bank .bank-filters{grid-template-columns:1.6fr repeat(4,minmax(0,1fr));}
   .prob-title{font-size:23px;}
   .prob-sec p{font-size:15.5px;}
@@ -979,6 +1084,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
       <h2 class="card-title">题库进度 <span class="hint" id="bankSize"></span></h2>
       <div id="bankProgress"></div>
       <button type="button" class="btn ghost" onclick="go('bank')">浏览题库 · 查找指定题目</button>
+      <button type="button" class="btn ghost" onclick="go('custom')" style="margin-top:8px">＋ 自定义题库 / 导入 JSON 题包</button>
     </div>
 
     <div class="card">
@@ -1009,6 +1115,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
     <p id="practiceBankInfo"></p>
     <div class="practice-source-btns">
       <button type="button" onclick="openStlDialog()">C++ / STL 速查</button>
+      <button type="button" onclick="go('custom')">自定义题库</button>
       <button type="button" onclick="go('bank')">查找题目</button>
       <button type="button" onclick="practiceNew()">练习扩展题目</button>
       <button type="button" onclick="go('official')">官方在线评测 ↗</button>
@@ -1021,16 +1128,297 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
 <!-- ============ 题库目录 ============ -->
 <section class="page" id="page-bank">
   <div class="card">
-    <h2 class="card-title">题库目录</h2>
+    <div class="card-title">
+      <span>题库目录</span>
+      <button type="button" class="btn-tool primary" onclick="go('custom')">＋ 新建 / 管理自定义题</button>
+    </div>
     <div class="bank-filters">
       <div class="field"><label for="bankQuery">题名、年份、题号或关键词</label><input type="search" id="bankQuery" placeholder="例如 202406、归一化、前缀和"></div>
-      <div class="field"><label for="bankType">题目类型</label><select id="bankType"><option value="all">全部题目</option><option value="program">编程题</option><option value="t1">历届第一题（T1）</option><option value="t2">历届第二题（T2）</option><option value="t3">历届第三题（T3）</option><option value="t4">历届第四题（T4）</option><option value="t5">历届第五题（T5）</option><option value="choice">选择题</option></select></div>
+      <div class="field"><label for="bankType">题目类型</label><select id="bankType"><option value="all">全部题目</option><option value="program">编程题</option><option value="t1">历届第一题（T1）</option><option value="t2">历届第二题（T2）</option><option value="t3">历届第三题（T3）</option><option value="t4">历届第四题（T4）</option><option value="t5">历届第五题（T5）</option><option value="choice">选择题</option><option value="custom">仅看自定义题（0 道）</option></select></div>
       <div class="field"><label for="bankCat">考点分类</label><select id="bankCat"><option value="all">全部考点</option></select></div>
       <div class="field"><label for="bankOrder">题目排序</label><select id="bankOrder"><option value="original">收录顺序</option><option value="slot">题位从低到高，同题位近期优先</option></select></div>
       <div class="field"><label for="bankStatus">练习状态</label><select id="bankStatus"><option value="all">全部状态</option><option value="new">未做过</option><option value="wrong">待复习</option><option value="done">已做过</option><option value="ac">已记 OJ 通过</option><option value="favorite">已收藏</option></select></div>
     </div>
     <p class="about" id="bankResultCount" role="status" aria-live="polite"></p>
     <div id="bankResults"></div>
+  </div>
+</section>
+
+<!-- ============ 自定义题库工作台 ============ -->
+<section class="page" id="page-custom">
+  <div class="card">
+    <div class="card-title">
+      <span>自定义题库框架（C++14 + 选择题）</span>
+      <button type="button" class="btn-tool" onclick="go('bank')">返回题库目录</button>
+    </div>
+    <p class="about" id="customCountSummary">当前档案共 0 道自定义题</p>
+    <p class="about" style="margin-top:4px">自定义题会无缝接入真题练习、C++14 模板与坑点自检、语法高亮参考代码、错题本、收藏、每日三题和统计，并随当前本地档案保存。</p>
+    <div class="custom-toolbar">
+      <button type="button" class="btn-tool primary" id="btnNewCustomProg">＋ 新建 C++ 编程题</button>
+      <button type="button" class="btn-tool" id="btnNewCustomChoice">＋ 新建选择题</button>
+      <button type="button" class="btn-tool" id="btnLoadDemoPack">载入 2 道示例题体验</button>
+      <button type="button" class="btn-tool" id="btnExportCustomPack">导出自定义题包 (.json)</button>
+    </div>
+  </div>
+
+  <div class="card" id="customFormCard">
+    <h2 class="card-title" id="customFormTitle">新建自定义题目</h2>
+    <form id="customQuestionForm" class="custom-form" novalidate aria-labelledby="customFormTitle">
+      <div id="customFormError" class="form-error-banner" role="alert" tabindex="-1" hidden></div>
+
+      <fieldset class="custom-fieldset">
+        <legend>题目类型</legend>
+        <div class="radio-pills">
+          <label class="radio-pill" for="cfTypeProg"><input type="radio" id="cfTypeProg" name="customType" value="program" checked> 编程题（C++14）</label>
+          <label class="radio-pill" for="cfTypeChoice"><input type="radio" id="cfTypeChoice" name="customType" value="choice"> 选择题（四选一）</label>
+        </div>
+      </fieldset>
+
+      <div id="customProgFields">
+        <div class="field">
+          <label for="cfProgTitle">题目标题 <span class="req-mark" aria-hidden="true">*</span></label>
+          <input type="text" id="cfProgTitle" name="progTitle" maxlength="120" data-req="1" required placeholder="例如：洛谷 P1001 A+B Problem / 校园最短路">
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfProgCat">考点分类</label>
+            <input type="text" id="cfProgCat" name="progCat" list="customProgCatList" maxlength="24" placeholder="留空默认「自定义」，可选内置考点或新填">
+            <datalist id="customProgCatList"></datalist>
+          </div>
+          <div class="field">
+            <label for="cfProgSlot">建议难度 / 题位（选填）</label>
+            <select id="cfProgSlot" name="progSlot">
+              <option value="0">不限定题位（默认归入基础池）</option>
+              <option value="1">T1 · 基础</option>
+              <option value="2">T2 · 基础</option>
+              <option value="3">T3 · 进阶（大模拟/综合）</option>
+              <option value="4">T4 · 挑战</option>
+              <option value="5">T5 · 挑战</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfProgSource">题目来源（选填）</label>
+            <input type="text" id="cfProgSource" name="progSource" maxlength="80" placeholder="例如：洛谷 P1001、课程作业第 3 题">
+          </div>
+          <div class="field">
+            <label for="cfProgLimit">时间与空间限制（选填）</label>
+            <input type="text" id="cfProgLimit" name="progLimit" maxlength="80" value="1 秒 · 256 MB" placeholder="例如：1 秒 · 256 MB">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cfProgUrl">原题 / 第三方 OJ 链接（选填）</label>
+          <span class="field-hint">填写以 http:// 或 https:// 开头的链接后，刷题页可一键「复制代码并去 OJ ↗」。</span>
+          <input type="url" id="cfProgUrl" name="progUrl" maxlength="1000" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://www.luogu.com.cn/problem/P1001">
+        </div>
+
+        <div class="field">
+          <label for="cfProgDesc">题目描述 <span class="req-mark" aria-hidden="true">*</span></label>
+          <textarea id="cfProgDesc" name="progDesc" rows="4" data-req="1" required placeholder="输入题面正文、目标与关键约束（如数据范围 n <= 10^5）。"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfProgInput">输入格式（选填）</label>
+            <textarea id="cfProgInput" name="progInput" rows="2" placeholder="说明输入各行含义及数据规模，留空则隐藏本节"></textarea>
+          </div>
+          <div class="field">
+            <label for="cfProgOutput">输出格式（选填）</label>
+            <textarea id="cfProgOutput" name="progOutput" rows="2" placeholder="说明输出内容与格式要求，留空则隐藏本节"></textarea>
+          </div>
+        </div>
+
+        <div class="sample-edit-wrap">
+          <div class="sample-edit-wrap-head">
+            <span>输入输出样例（选填，支持多组，同一题样例输入不可重复）</span>
+            <button type="button" class="btn-tool" id="btnAddSampleRow">＋ 添加一组样例</button>
+          </div>
+          <div id="customSamplesBox"></div>
+        </div>
+
+        <div class="field">
+          <label for="cfProgHint">解题思路 / 复盘提示（选填）</label>
+          <textarea id="cfProgHint" name="progHint" rows="2" placeholder="自评后会展示这里的思路提示与复杂度说明"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="cfProgCode">C++14 参考代码（选填）</label>
+          <span class="field-hint">支持 Tab / Shift+Tab 缩进与 { 自动缩进；自评后自动启用 C++14 语法高亮。</span>
+          <textarea id="cfProgCode" name="progCode" class="mono-input" rows="7" spellcheck="false" placeholder="#include <bits/stdc++.h>&#10;using namespace std;&#10;..."></textarea>
+        </div>
+      </div>
+
+      <div id="customChoiceFields" hidden>
+        <div class="field">
+          <label for="cfChoiceCat">考点分类</label>
+          <input type="text" id="cfChoiceCat" name="choiceCat" list="customChoiceCatList" maxlength="24" placeholder="留空默认「自定义选择」，可选 C++基础 / 计算机基础 / CSP常识">
+          <datalist id="customChoiceCatList"></datalist>
+        </div>
+
+        <div class="field">
+          <label for="cfChoiceQ">题干 <span class="req-mark" aria-hidden="true">*</span></label>
+          <textarea id="cfChoiceQ" name="choiceQ" rows="3" data-req="1" placeholder="输入选择题题干内容"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field"><label for="cfChoiceOpt0">选项 A <span class="req-mark" aria-hidden="true">*</span></label><input type="text" id="cfChoiceOpt0" name="choiceOpt0" data-req="1" maxlength="600" placeholder="输入选项 A"></div>
+          <div class="field"><label for="cfChoiceOpt1">选项 B <span class="req-mark" aria-hidden="true">*</span></label><input type="text" id="cfChoiceOpt1" name="choiceOpt1" data-req="1" maxlength="600" placeholder="输入选项 B"></div>
+          <div class="field"><label for="cfChoiceOpt2">选项 C <span class="req-mark" aria-hidden="true">*</span></label><input type="text" id="cfChoiceOpt2" name="choiceOpt2" data-req="1" maxlength="600" placeholder="输入选项 C"></div>
+          <div class="field"><label for="cfChoiceOpt3">选项 D <span class="req-mark" aria-hidden="true">*</span></label><input type="text" id="cfChoiceOpt3" name="choiceOpt3" data-req="1" maxlength="600" placeholder="输入选项 D"></div>
+        </div>
+
+        <fieldset class="custom-fieldset">
+          <legend>正确答案 <span class="req-mark" aria-hidden="true">*</span></legend>
+          <div class="radio-pills">
+            <label class="radio-pill" for="cfAns0"><input type="radio" id="cfAns0" name="cfChoiceAns" value="0" checked> A</label>
+            <label class="radio-pill" for="cfAns1"><input type="radio" id="cfAns1" name="cfChoiceAns" value="1"> B</label>
+            <label class="radio-pill" for="cfAns2"><input type="radio" id="cfAns2" name="cfChoiceAns" value="2"> C</label>
+            <label class="radio-pill" for="cfAns3"><input type="radio" id="cfAns3" name="cfChoiceAns" value="3"> D</label>
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="cfChoiceExp">答案解析（选填）</label>
+          <textarea id="cfChoiceExp" name="choiceExp" rows="3" placeholder="作答后会显示这段解析说明"></textarea>
+        </div>
+      </div>
+
+      <div class="custom-form-actions">
+        <button type="submit" class="btn" id="customSubmitBtn">保存到当前档案</button>
+        <button type="button" class="btn ghost" id="customResetBtn">清空表单</button>
+        <button type="button" class="btn ghost" id="customCancelEdit" hidden>取消编辑</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">JSON 题包批量导入与导出</h2>
+    <p class="about">支持导出纯题目 JSON 题包（不含个人答题记录，便于分享给同学或跨设备使用），也支持从本地文件或直接粘贴 JSON 批量导入。</p>
+
+    <div class="custom-toolbar" style="margin-bottom:14px">
+      <button type="button" class="btn-tool" id="btnDownloadPackTpl">下载标准模板 (.json)</button>
+      <label class="custom-pack-file-label">
+        选择 .json 题包文件导入
+        <input type="file" id="customPackFile" accept=".json,application/json">
+      </label>
+    </div>
+
+    <fieldset class="custom-fieldset">
+      <legend>导入方式</legend>
+      <div class="radio-pills">
+        <label class="radio-pill" for="cfImportMerge"><input type="radio" id="cfImportMerge" name="customImportMode" value="merge" checked> 合并导入（推荐：保留现有题目，同 ID 自动覆盖更新）</label>
+        <label class="radio-pill" for="cfImportReplace"><input type="radio" id="cfImportReplace" name="customImportMode" value="replace"> 替换导入（清空现有自定义题后再导入）</label>
+      </div>
+    </fieldset>
+
+    <div class="custom-form">
+      <div class="field">
+        <label for="customJsonPaste">或直接粘贴 JSON 题包 / 单题内容</label>
+        <span class="field-hint">兼容标准题包 <code>{"programs":[...],"choices":[...]}</code>、题目数组 <code>[...]</code> 或单题 JSON 对象。</span>
+        <textarea id="customJsonPaste" class="mono-input" rows="5" spellcheck="false" placeholder='粘贴 JSON 内容后点击下方「校验并导入」'></textarea>
+      </div>
+    </div>
+    <div class="custom-toolbar" style="margin-top:6px">
+      <button type="button" class="btn-tool primary" id="btnImportPastePack">校验并导入粘贴的 JSON</button>
+    </div>
+    <p class="about" id="customImportStatus" role="status" aria-live="polite" style="margin-top:8px"></p>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">使用说明与 JSON 题包规范</h2>
+
+    <details class="guide-details" open>
+      <summary>一、快速上手与数据归属说明</summary>
+      <div class="guide-body">
+        <ol>
+          <li><strong>单题快速录入</strong>：在上方表单选择「编程题（C++14）」或「选择题」，只需填写带红色星号 <code>*</code> 的必填项即可保存；其余字段（样例、思路、参考代码、OJ 链接等）随时可再编辑补充。</li>
+          <li><strong>批量导入与分享</strong>：可以点击「下载标准模板 (.json)」在编辑器里整理专题题包，或复制下方「AI 快捷出题提示词」生成 JSON 粘贴导入。导出的纯题包仅含题目，不包含个人答题历史和草稿。</li>
+          <li><strong>无缝联动内置功能</strong>：保存后的自定义题会自动出现在题库目录（支持筛选「仅看自定义题」）、刷题页、选择题页、错题本、收藏、每日三题和统计页；编程题完整支持 C++14 模板插入、离线坑点自检与语法高亮。</li>
+          <li><strong>数据与备份</strong>：自定义题随当前本地学习档案一起保存，不会影响其他档案；在「我的」导出档案备份时也会自动打包自定义题。删除自定义题会同步清理该题对应的草稿、笔记与作答历史。</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="guide-details">
+      <summary>二、JSON 字段速查表（编程题 programs &amp; 选择题 choices）</summary>
+      <div class="guide-body">
+        <p style="margin:0 0 6px"><strong>1. 编程题对象（放在 <code>programs</code> 数组中）</strong></p>
+        <div class="schema-wrap">
+          <table class="schema-table">
+            <thead><tr><th scope="col">字段</th><th scope="col">必填</th><th scope="col">类型 / 默认值</th><th scope="col">说明</th></tr></thead>
+            <tbody>
+              <tr><td><code>title</code></td><td><strong>必填</strong></td><td>string</td><td>题目标题（最多 120 字）</td></tr>
+              <tr><td><code>desc</code></td><td><strong>必填</strong></td><td>string</td><td>题目描述正文，支持换行（若含 <code>10^9</code> / <code>64 位</code> 会自动启用 C++ 溢出自检提示）</td></tr>
+              <tr><td><code>id</code></td><td>选填</td><td>string（自动生成）</td><td>稳定标识，自动补齐 <code>up_</code> 前缀；保留相同 <code>id</code> 再次合并导入时可原地更新</td></tr>
+              <tr><td><code>cat</code></td><td>选填</td><td>string / <code>"自定义"</code></td><td>考点分类，可复用内置考点（模拟/贪心/二分/图论等）或自定义新分类</td></tr>
+              <tr><td><code>slot</code></td><td>选填</td><td>0~5 / <code>0</code></td><td>建议题位难度（1~5 对应 T1~T5，0 表示不限定题位）</td></tr>
+              <tr><td><code>source</code></td><td>选填</td><td>string / <code>"自定义题目"</code></td><td>来源标注，如 <code>洛谷 P1001</code>、<code>期末模拟</code></td></tr>
+              <tr><td><code>sourceUrl</code></td><td>选填</td><td>http(s) URL / 空</td><td>外部原题或 OJ 提交地址，仅允许 <code>http://</code> 或 <code>https://</code></td></tr>
+              <tr><td><code>limit</code></td><td>选填</td><td>string / <code>"1 秒 · 256 MB"</code></td><td>时空限制显示文本</td></tr>
+              <tr><td><code>input</code> / <code>output</code></td><td>选填</td><td>string / 空</td><td>输入输出格式说明，留空则题面自动隐藏对应小节</td></tr>
+              <tr><td><code>samples</code></td><td>选填</td><td><code>[{"in","out"}]</code></td><td>样例数组，可 0 组或多组；同一题的 <code>in</code> 不可重复</td></tr>
+              <tr><td><code>hint</code></td><td>选填</td><td>string / 空</td><td>解题思路提示，自评后展示</td></tr>
+              <tr><td><code>code</code></td><td>选填</td><td>string / 空</td><td>C++14 参考代码，自评后展示并自动高亮</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p style="margin:8px 0 6px"><strong>2. 选择题对象（放在 <code>choices</code> 数组中）</strong></p>
+        <div class="schema-wrap">
+          <table class="schema-table">
+            <thead><tr><th scope="col">字段</th><th scope="col">必填</th><th scope="col">类型 / 默认值</th><th scope="col">说明</th></tr></thead>
+            <tbody>
+              <tr><td><code>q</code></td><td><strong>必填</strong></td><td>string</td><td>选择题题干</td></tr>
+              <tr><td><code>opts</code></td><td><strong>必填</strong></td><td>string[4]</td><td>固定 4 个非空且互不重复的选项文本，对应 A/B/C/D</td></tr>
+              <tr><td><code>ans</code></td><td><strong>必填</strong></td><td>0 / 1 / 2 / 3</td><td>正确选项下标（<code>0=A</code>，<code>1=B</code>，<code>2=C</code>，<code>3=D</code>）</td></tr>
+              <tr><td><code>id</code></td><td>选填</td><td>string（自动生成）</td><td>稳定标识，自动补齐 <code>uc_</code> 前缀</td></tr>
+              <tr><td><code>cat</code></td><td>选填</td><td>string / <code>"自定义选择"</code></td><td>考点分类（如 <code>C++基础</code>、<code>计算机基础</code>、<code>CSP常识</code> 或新分类）</td></tr>
+              <tr><td><code>exp</code></td><td>选填</td><td>string / 空</td><td>答案解析，作答揭晓后显示</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <details class="guide-details">
+      <summary>三、标准 JSON 题包示例 &amp; AI 快捷出题提示词</summary>
+      <div class="guide-body">
+        <div class="guide-pre-head">
+          <span>标准 JSON 题包示例（可直接复制修改）</span>
+          <span class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="customPackExampleCode">
+              <svg class="copy-ico copy-ico-default" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+              <svg class="copy-ico copy-ico-done" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+              <span>复制示例 JSON</span>
+            </button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+        <pre id="customPackExampleCode" class="guide-pre"></pre>
+
+        <div class="guide-pre-head">
+          <span>AI 快捷出题提示词（复制发给 AI 即可批量生成可直接导入的题包）</span>
+          <span class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="customAiPromptCode">
+              <svg class="copy-ico copy-ico-default" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+              <svg class="copy-ico copy-ico-done" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+              <span>复制提示词</span>
+            </button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+        <pre id="customAiPromptCode" class="guide-pre"></pre>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">当前档案的自定义题目</h2>
+    <div id="customListBox"></div>
   </div>
 </section>
 
@@ -1089,7 +1477,12 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
     <p class="about" id="choiceReviewInfo"></p>
     <button type="button" class="btn ghost" id="startSpaced" onclick="startReview('spaced')">开始到期复习</button>
   </div>
-  <div class="practice-source"><button type="button" onclick="go('bank')">查找题目</button></div>
+  <div class="practice-source">
+    <div class="practice-source-btns">
+      <button type="button" onclick="go('bank')">查找题目</button>
+      <button type="button" onclick="go('custom')">自定义题库</button>
+    </div>
+  </div>
   <div class="chips" id="choiceChips"></div>
   <div id="choiceBody"></div>
 </section>
@@ -1178,6 +1571,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
     <div class="field"><label for="profileName">新档案名称</label><input type="text" id="profileName" maxlength="40" placeholder="例如 小明"></div>
     <button type="button" class="btn" id="btnCreateProfile">创建并切换档案</button>
     <button type="button" class="btn ghost" onclick="showFavorites()">查看我的收藏</button>
+    <button type="button" class="btn ghost" onclick="go('custom')">管理自定义题库 / 导入题包</button>
     <p class="about" id="profileNotice" role="status"></p>
   </div>
 
@@ -1350,6 +1744,7 @@ for (int i = 0; i &lt; (int)v.size() - 1; ++i)
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="cpp-tools.js"></script>
+<script src="custom-bank.js"></script>
 <script src="paper.js"></script>
 <script src="review.js"></script>
 <script>
@@ -3927,6 +4322,23 @@ CHOICE.push(
 );
 
 var BY_ID = null;
+var normalizePool = null;
+function customPrograms(){ return normalizePool ? normalizePool.customBank : ((typeof DB !== "undefined" && DB && Array.isArray(DB.customBank)) ? DB.customBank : []); }
+function customChoices(){ return normalizePool ? normalizePool.customChoice : ((typeof DB !== "undefined" && DB && Array.isArray(DB.customChoice)) ? DB.customChoice : []); }
+function allPrograms(){ return BANK.concat(customPrograms()); }
+function allChoices(){ return CHOICE.concat(customChoices()); }
+function allQuestions(){ return allPrograms().concat(allChoices()); }
+function programCats(){
+  var set = new Set(CATS.slice(1));
+  customPrograms().forEach(function(q){ if(q.cat) set.add(q.cat); });
+  return ["全部"].concat(Array.from(set));
+}
+function choiceCats(){
+  var set = new Set(CHOICE_CATS.slice(1));
+  customChoices().forEach(function(q){ if(q.cat) set.add(q.cat); });
+  return ["全部"].concat(Array.from(set));
+}
+function invalidateBankIndex(){ BY_ID = null; }
 var draftSaveTimer = null;
 var draftSavePending = false;
 var draftStatusEl = null;
@@ -4090,6 +4502,8 @@ var historyPage = 0;
 
 function blankDB(){
   return {
+    customBank:[],   // 当前档案的自定义 C++14 编程题
+    customChoice:[], // 当前档案的自定义选择题
     reviewOffers:{}, // 上次在每日推荐中出现的错题日期
     work:{}, // 按稳定题号保存笔记、草稿、OJ 结果和累计用时
     settings:{ examDate:"", major:"chem", targetScore:"" },
@@ -4124,109 +4538,125 @@ function normalizeDB(obj){
   }
   if(!object(obj) || !object(obj.settings) || !object(obj.daily)) throw new Error("备份结构无效");
   var result = blankDB();
-  var settings = obj.settings;
-  if(settings.examDate && !validDate(settings.examDate)) throw new Error("考试日期无效");
-  result.settings.examDate = settings.examDate || "";
-  if(Object.prototype.hasOwnProperty.call(MAJORS, settings.major)) result.settings.major = settings.major;
-  var score = Number(settings.targetScore);
-  if(settings.targetScore && (!Number.isInteger(score) || score < 100 || score > 500)) throw new Error("目标分无效");
-  result.settings.targetScore = settings.targetScore ? String(score) : "";
-  Object.keys(obj.daily).forEach(function(key){
-    if(!validDate(key) || !object(obj.daily[key])) throw new Error("每日记录无效");
-    var row = obj.daily[key];
-    var answered = count(row.answered), correct = count(row.correct);
-    if(correct > answered) throw new Error("答题统计无效");
-    if(!Number.isFinite(row.seconds) || row.seconds < 0 || row.seconds > Number.MAX_SAFE_INTEGER) throw new Error("学习时长无效");
-    result.daily[key] = {answered:answered, correct:correct, seconds:row.seconds};
-  });
-  ["wrong", "mastered", "done", "solved", "favorites"].forEach(function(key){
-    if(obj[key] === undefined) return;
-    if(!Array.isArray(obj[key])) throw new Error("题目记录无效");
-    obj[key].forEach(function(id){
-      if(typeof id !== "string" && typeof id !== "number") throw new Error("题号无效");
-      var q = byId(id);
-      if(q && result[key].indexOf(q.id) === -1) result[key].push(q.id);
+  var customLists = typeof normalizeCustomBankLists === "function"
+    ? normalizeCustomBankLists(obj.customBank, obj.customChoice)
+    : { customBank: [], customChoice: [] };
+  result.customBank = customLists.customBank;
+  result.customChoice = customLists.customChoice;
+
+  var prevPool = normalizePool;
+  normalizePool = customLists;
+  BY_ID = null;
+  try{
+    var settings = obj.settings;
+    if(settings.examDate && !validDate(settings.examDate)) throw new Error("考试日期无效");
+    result.settings.examDate = settings.examDate || "";
+    if(Object.prototype.hasOwnProperty.call(MAJORS, settings.major)) result.settings.major = settings.major;
+    var score = Number(settings.targetScore);
+    if(settings.targetScore && (!Number.isInteger(score) || score < 100 || score > 500)) throw new Error("目标分无效");
+    result.settings.targetScore = settings.targetScore ? String(score) : "";
+    Object.keys(obj.daily).forEach(function(key){
+      if(!validDate(key) || !object(obj.daily[key])) throw new Error("每日记录无效");
+      var row = obj.daily[key];
+      var answered = count(row.answered), correct = count(row.correct);
+      if(correct > answered) throw new Error("答题统计无效");
+      if(!Number.isFinite(row.seconds) || row.seconds < 0 || row.seconds > Number.MAX_SAFE_INTEGER) throw new Error("学习时长无效");
+      result.daily[key] = {answered:answered, correct:correct, seconds:row.seconds};
     });
-  });
-  if(obj.qstat !== undefined){
-    if(!object(obj.qstat)) throw new Error("逐题统计无效");
-    Object.keys(obj.qstat).forEach(function(id){
-      var q = byId(id);
-      if(!q) return;
-      var row = obj.qstat[id];
-      if(!object(row)) throw new Error("逐题统计无效");
-      var attempts = count(row.a), correct = count(row.c);
-      if(correct > attempts) throw new Error("逐题统计无效");
-      result.qstat[q.id] = {a:attempts, c:correct};
-    });
-  }
-  if(obj.work !== undefined){
-    if(!object(obj.work)) throw new Error("每题学习记录无效");
-    Object.keys(obj.work).forEach(function(id){
-      var q = byId(id);
-      if(!q) return;
-      var row = obj.work[id];
-      if(!object(row)) throw new Error("单题学习记录无效");
-      var clean = emptyStudyWork();
-      ["notes","cpp","python","receipt"].forEach(function(key){
-        if(row[key] === undefined) return;
-        if(typeof row[key] !== "string") throw new Error("草稿或笔记无效");
-        clean[key] = row[key];
+    ["wrong", "mastered", "done", "solved", "favorites"].forEach(function(key){
+      if(obj[key] === undefined) return;
+      if(!Array.isArray(obj[key])) throw new Error("题目记录无效");
+      obj[key].forEach(function(id){
+        if(typeof id !== "string" && typeof id !== "number") throw new Error("题号无效");
+        var q = byId(id);
+        if(q && result[key].indexOf(q.id) === -1) result[key].push(q.id);
       });
-      if(row.language === "python") clean.language = "python";
-      if(row.verdict !== undefined && !Object.prototype.hasOwnProperty.call(OJ_VERDICTS,row.verdict)) throw new Error("OJ 结果无效");
-      clean.verdict = row.verdict || "none";
-      if(row.seconds !== undefined){
-        if(!Number.isFinite(row.seconds) || row.seconds < 0) throw new Error("单题用时无效");
-        clean.seconds = row.seconds;
-      }
-      result.work[q.id] = clean;
     });
+    if(obj.qstat !== undefined){
+      if(!object(obj.qstat)) throw new Error("逐题统计无效");
+      Object.keys(obj.qstat).forEach(function(id){
+        var q = byId(id);
+        if(!q) return;
+        var row = obj.qstat[id];
+        if(!object(row)) throw new Error("逐题统计无效");
+        var attempts = count(row.a), correct = count(row.c);
+        if(correct > attempts) throw new Error("逐题统计无效");
+        result.qstat[q.id] = {a:attempts, c:correct};
+      });
+    }
+    if(obj.work !== undefined){
+      if(!object(obj.work)) throw new Error("每题学习记录无效");
+      Object.keys(obj.work).forEach(function(id){
+        var q = byId(id);
+        if(!q) return;
+        var row = obj.work[id];
+        if(!object(row)) throw new Error("单题学习记录无效");
+        var clean = emptyStudyWork();
+        ["notes","cpp","python","receipt"].forEach(function(key){
+          if(row[key] === undefined) return;
+          if(typeof row[key] !== "string") throw new Error("草稿或笔记无效");
+          clean[key] = row[key];
+        });
+        if(row.language === "python") clean.language = "python";
+        if(row.verdict !== undefined && !Object.prototype.hasOwnProperty.call(OJ_VERDICTS,row.verdict)) throw new Error("OJ 结果无效");
+        clean.verdict = row.verdict || "none";
+        if(row.seconds !== undefined){
+          if(!Number.isFinite(row.seconds) || row.seconds < 0) throw new Error("单题用时无效");
+          clean.seconds = row.seconds;
+        }
+        result.work[q.id] = clean;
+      });
+    }
+    result.lastVisit = validDate(obj.lastVisit) ? obj.lastVisit : "";
+    result.lastExportDay = validDate(obj.lastExportDay) ? obj.lastExportDay : "";
+    if(obj.history !== undefined){
+      if(!Array.isArray(obj.history)) throw new Error("答题历史无效");
+      var historyIds = new Set();
+      obj.history.forEach(function(row){
+        if(!object(row) || typeof row.id !== "string" || historyIds.has(row.id) || !Number.isFinite(Date.parse(row.at)) ||
+          typeof row.title !== "string" || typeof row.correct !== "boolean") throw new Error("答题历史无效");
+        var q = byId(row.questionId);
+        if(!q) throw new Error("历史题号无效");
+        if(isChoice(q) ? (row.kind !== "choice" || !Number.isInteger(row.answer) || row.answer < 0 || row.answer >= q.opts.length) :
+          (row.kind !== "program" || ["ok","mid","no"].indexOf(row.answer) === -1)) throw new Error("历史答案无效");
+        historyIds.add(row.id);
+        result.history.push({id:row.id, questionId:q.id, kind:row.kind, answer:row.answer, correct:row.correct,
+          at:row.at, title:row.title, bankVersion:typeof row.bankVersion === "string" ? row.bankVersion : "legacy"});
+      });
+    }
+    result.paper = readPaper(obj.paper);
+    result.reviewQueue = readReviewQueue(obj.reviewQueue);
+    result.dailyPlan = readDailyPlan(obj.dailyPlan);
+    const queue=result.reviewQueue;
+    if(queue?.mode==="daily"){
+      const same=result.dailyPlan?.ids.join(",")===queue.ids.join(",");
+      queue.day ||= same?result.dailyPlan.day:today();
+      if(!same) result.dailyPlan={version:2,day:queue.day,ids:queue.ids.slice(),steps:{}};
+      for(const id of queue.ids.slice(0,queue.pos)) result.dailyPlan.steps[id] ||= "已走过";
+    }
+    for(const q of allQuestions()){
+      const day=obj.reviewOffers?.[q.id];
+      if(validDate(day)) result.reviewOffers[q.id]=day;
+    }
+    result.normalPractice = normalizeProgress({practice:obj.normalPractice}).practice;
+    result.progress = normalizeProgress(obj.progress);
+  }finally{
+    normalizePool = prevPool;
+    BY_ID = null;
   }
-  result.lastVisit = validDate(obj.lastVisit) ? obj.lastVisit : "";
-  result.lastExportDay = validDate(obj.lastExportDay) ? obj.lastExportDay : "";
-  if(obj.history !== undefined){
-    if(!Array.isArray(obj.history)) throw new Error("答题历史无效");
-    var historyIds = new Set();
-    obj.history.forEach(function(row){
-      if(!object(row) || typeof row.id !== "string" || historyIds.has(row.id) || !Number.isFinite(Date.parse(row.at)) ||
-        typeof row.title !== "string" || typeof row.correct !== "boolean") throw new Error("答题历史无效");
-      var q = byId(row.questionId);
-      if(!q) throw new Error("历史题号无效");
-      if(isChoice(q) ? (row.kind !== "choice" || !Number.isInteger(row.answer) || row.answer < 0 || row.answer >= q.opts.length) :
-        (row.kind !== "program" || ["ok","mid","no"].indexOf(row.answer) === -1)) throw new Error("历史答案无效");
-      historyIds.add(row.id);
-      result.history.push({id:row.id, questionId:q.id, kind:row.kind, answer:row.answer, correct:row.correct,
-        at:row.at, title:row.title, bankVersion:typeof row.bankVersion === "string" ? row.bankVersion : "legacy"});
-    });
-  }
-  result.paper = readPaper(obj.paper);
-  result.reviewQueue = readReviewQueue(obj.reviewQueue);
-  result.dailyPlan = readDailyPlan(obj.dailyPlan);
-  const queue=result.reviewQueue;
-  if(queue?.mode==="daily"){
-    const same=result.dailyPlan?.ids.join(",")===queue.ids.join(",");
-    queue.day ||= same?result.dailyPlan.day:today();
-    if(!same) result.dailyPlan={version:2,day:queue.day,ids:queue.ids.slice(),steps:{}};
-    for(const id of queue.ids.slice(0,queue.pos)) result.dailyPlan.steps[id] ||= "已走过";
-  }
-  for(const q of BANK.concat(CHOICE)){
-    const day=obj.reviewOffers?.[q.id];
-    if(validDate(day)) result.reviewOffers[q.id]=day;
-  }
-  result.normalPractice = normalizeProgress({practice:obj.normalPractice}).practice;
-  result.progress = normalizeProgress(obj.progress);
   return result;
 }
 
 function normalizeProgress(value){
   if(!value || typeof value !== "object") return null;
+  var progs = allPrograms(), chs = allChoices();
+  var pCats = programCats(), cCats = choiceCats();
   function group(g, isMC){
-    if(!g || !Array.isArray(g.ids) || g.ids.length > (isMC ? CHOICE.length : BANK.length) ||
+    if(!g || !Array.isArray(g.ids) || g.ids.length > (isMC ? chs.length : progs.length) ||
       new Set(g.ids.map(String)).size !== g.ids.length || !Number.isInteger(g.idx) || g.idx < 0 || g.idx > g.ids.length) return null;
     var ids = [];
     for(var id of g.ids){ var q = byId(id); if(!q || isChoice(q) !== isMC) return null; ids.push(q.id); }
-    var cat = (isMC ? CHOICE_CATS : CATS).indexOf(g.cat) !== -1 ? g.cat : "全部";
+    var cat = (isMC ? cCats : pCats).indexOf(g.cat) !== -1 ? g.cat : "全部";
     if(isMC){
       if(!Number.isInteger(g.chosen) || g.chosen < -1 || g.chosen > 3 || typeof g.revealed !== "boolean" ||
         (g.revealed && (g.chosen < 0 || g.idx === ids.length)) || (!g.revealed && g.chosen !== -1) ||
@@ -4235,7 +4665,7 @@ function normalizeProgress(value){
     }
     if(["","ok","mid","no"].indexOf(g.level) === -1 || (g.idx === ids.length && g.level)) return null;
     var tally = {}, sum = 0;
-    for(var c of CATS.slice(1)){
+    for(var c of pCats.slice(1)){
       var row = g.catTally && g.catTally[c];
       if(!row) continue;
       if([row.ok,row.mid,row.no].some(function(n){ return !Number.isSafeInteger(n) || n < 0; })) return null;
@@ -4394,6 +4824,7 @@ async function activateProfile(id){
       activeProfile = {id:id,name:"需要恢复的档案",createdAt:new Date().toISOString()};
       profileRevision = 0; DB = blankDB(); storageReadFailed = true;
     }
+    invalidateBankIndex();
     restoreProgress();
     rememberProfile(id);
     showStorageWarning(storageReadFailed ? "这个档案的记录无法读取。已暂停保存，请先导出原记录留存，再导入有效备份或清空当前档案。" :
@@ -4525,6 +4956,7 @@ var TITLES = {
   home:["备考总览","CCF CSP 计算机软件能力认证"],
   practice:["真题练习","编写 C++14 草稿、坑点自检、登记 OJ 结果"],
   bank:["题库目录","按题名、年份、考点和练习状态找题"],
+  custom:["自定义题库","创建、编辑与导入导出 C++14 编程题和选择题"],
   official:["官方题库与账号","CCF CSP 官方模拟考试及登录入口"],
   choice:["基础选择题","自动判分，巩固基本功"],
   wrong:["错题本","反复练，直到不再错"],
@@ -4545,7 +4977,7 @@ function go(v){
   document.querySelectorAll(".page").forEach(function(p){ p.classList.remove("active"); });
   document.getElementById("page-" + v).classList.add("active");
   document.querySelectorAll(".navbar button").forEach(function(b){
-    var active = b.dataset.view === v || ((v === "official" || v === "bank") && b.dataset.view === "practice");
+    var active = b.dataset.view === v || ((v === "official" || v === "bank" || v === "custom") && b.dataset.view === "practice");
     b.classList.toggle("active", active);
     if(active) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
@@ -4559,6 +4991,7 @@ function go(v){
   if(v === "practice") renderPractice();
   if(v === "choice") renderChoice();
   if(v === "bank") renderBank();
+  if(v === "custom" && typeof renderCustomPage === "function") renderCustomPage();
   if(v === "home") renderHome();
   if(v === "wrong") renderWrong();
   if(v === "stats") renderStats();
@@ -4584,13 +5017,15 @@ function renderHome(){
   renderDailyReview();
   renderBackupStatus();
   var doneSet = new Set(DB.done);
-  document.getElementById("programBankCount").textContent = BANK.length;
-  document.getElementById("bankSize").textContent = (BANK.length + CHOICE.length) + " 题 · v" + BANK_VERSION;
+  var progs = allPrograms(), chs = allChoices();
+  var customCount = customPrograms().length + customChoices().length;
+  document.getElementById("programBankCount").textContent = progs.length;
+  document.getElementById("bankSize").textContent = (progs.length + chs.length) + " 题" + (customCount ? "（含 " + customCount + " 自定义）" : "") + " · v" + BANK_VERSION;
   document.getElementById("bankProgress").innerHTML = [
-    {label:"编程真题", bank:BANK}, {label:"基础选择题", bank:CHOICE}
+    {label:"编程真题", bank:progs}, {label:"基础选择题", bank:chs}
   ].map(function(group){
     var done = group.bank.filter(function(q){ return doneSet.has(q.id); }).length;
-    var percent = Math.round(done / group.bank.length * 100);
+    var percent = group.bank.length ? Math.round(done / group.bank.length * 100) : 0;
     return '<div class="study-progress"><div class="p-top"><span>' + group.label +
       '</span><span class="p-val">' + done + ' / ' + group.bank.length + ' 题（' + percent + '%）</span></div>' +
       '<div class="progress-track"><div class="progress-fill" style="width:' + percent + '%"></div></div></div>';
@@ -4618,7 +5053,7 @@ function renderHome(){
   // 今日 KPI
   var t = DB.daily[today()] || {answered:0, correct:0, seconds:0};
   document.getElementById("kToday").textContent = t.answered;
-  document.getElementById("kAcc").textContent = BANK.filter(function(q){return DB.work[q.id] && DB.work[q.id].verdict === "accepted";}).length;
+  document.getElementById("kAcc").textContent = progs.filter(function(q){return DB.work[q.id] && DB.work[q.id].verdict === "accepted";}).length;
   document.getElementById("kMin").textContent = t.seconds>0 && t.seconds<60 ? Math.max(1,Math.floor(t.seconds)) : Math.floor(t.seconds/60);
   document.getElementById("kMin").nextElementSibling.textContent=t.seconds>0 && t.seconds<60?"秒":"分钟";
   document.getElementById("kStreak").textContent = streak();
@@ -4662,12 +5097,12 @@ function renderHome(){
   }
 }
 
-/* 同时支持真题（数字 id）和选择题（字符串 id），O(1) Map 检索 */
+/* 同时支持内置真题、选择题及自定义题目，O(1) Map 检索 */
 function byId(id){
   if(!BY_ID){
     BY_ID = new Map();
-    for(var i = 0; i < BANK.length; i++) BY_ID.set(String(BANK[i].id), BANK[i]);
-    for(var j = 0; j < CHOICE.length; j++) BY_ID.set(String(CHOICE[j].id), CHOICE[j]);
+    var list = allQuestions();
+    for(var i = 0; i < list.length; i++) BY_ID.set(String(list[i].id), list[i]);
   }
   return BY_ID.get(String(id)) || null;
 }
@@ -4675,10 +5110,20 @@ function byId(id){
 /* 有 opts 字段的是选择题，否则是编程真题 */
 function isChoice(q){ return q && q.opts !== undefined; }
 
-function questionSlot(q){return isChoice(q)?0:Number(q.source.slice(-1));}
+function questionSlot(q){
+  if(isChoice(q)) return 0;
+  if(q && q.custom) return Number.isInteger(q.slot) && q.slot >= 1 && q.slot <= 5 ? q.slot : 0;
+  return Number(q.source.slice(-1));
+}
 function slotBadge(q){
+  if(q && q.custom){
+    if(isChoice(q)) return '<span class="slot-badge slot-custom">自定义选择</span> ';
+    const n = questionSlot(q);
+    return '<span class="slot-badge slot-custom">' + (n ? '自定义 · T' + n : '自定义编程') + '</span> ';
+  }
   const n=questionSlot(q);
-  const year=n===3?Number(q.source.match(/\d{4}/)[0]):0;
+  const ym=n===3 ? (q.source||"").match(/\d{4}/) : null;
+  const year=ym ? Number(ym[0]) : 0;
   const era=year?" · "+(year<=2016?"早期题":year>=2020?"2020 年代":"2010 年代")+"（"+year+"）":"";
   return '<span class="slot-badge slot-' + n + '">'+(n?'T'+n+' · '+["","基础","基础","进阶","挑战","挑战"][n]+era:'基础选择')+'</span> ';
 }
@@ -4686,10 +5131,11 @@ function matchingQuestions(query, type, status, cat){
   query = query.trim().toLowerCase();
   var words = query ? query.split(/\s+/) : [];
   var doneSet = new Set(DB.done), wrongSet = new Set(DB.wrong), favSet = new Set(DB.favorites);
-  return BANK.concat(CHOICE).filter(function(q){
+  return allQuestions().filter(function(q){
     if(/^t[1-5]$/.test(type) && questionSlot(q)!==Number(type[1])) return false;
     if(type === "program" && isChoice(q)) return false;
     if(type === "choice" && !isChoice(q)) return false;
+    if(type === "custom" && !q.custom) return false;
     if(cat && cat !== "all" && q.cat !== cat) return false;
     if(status === "new" && doneSet.has(q.id)) return false;
     if(status === "done" && !doneSet.has(q.id)) return false;
@@ -4704,19 +5150,23 @@ function matchingQuestions(query, type, status, cat){
 
 function populateBankCategories(){
   var sel = document.getElementById("bankCat");
-  if(!sel || sel.options.length > 1) return;
-  var cats = CATS.slice(1).concat(CHOICE_CATS.slice(1));
-  cats.forEach(function(c){
-    var opt = document.createElement("option");
-    opt.value = c; opt.textContent = c;
-    sel.appendChild(opt);
-  });
+  if(!sel) return;
+  var prev = sel.value || "all";
+  var cats = Array.from(new Set(programCats().slice(1).concat(choiceCats().slice(1))));
+  sel.innerHTML = '<option value="all">全部考点</option>' + cats.map(function(c){
+    return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+  }).join("");
+  sel.value = cats.indexOf(prev) !== -1 ? prev : "all";
 }
 
 function renderBank(){
   populateBankCategories();
+  var progs = allPrograms(), totalAll = progs.length + allChoices().length;
+  var customCount = customPrograms().length + customChoices().length;
+  var customOpt = document.querySelector('#bankType option[value="custom"]');
+  if(customOpt) customOpt.textContent = "仅看自定义题（" + customCount + " 道）";
   for(const n of [4,5]){
-    const count=BANK.filter(q=>questionSlot(q)===n).length;
+    const count=progs.filter(q=>questionSlot(q)===n).length;
     document.querySelector('#bankType option[value="t'+n+'"]').textContent="T"+n+"（"+count+" 道"+(count<3?"，收录中":"")+"）";
   }
   var list = matchingQuestions(
@@ -4727,13 +5177,13 @@ function renderBank(){
   );
   if(document.getElementById("bankOrder").value==="slot") list.sort((a,b)=>(questionSlot(a)||6)-(questionSlot(b)||6) || (b.source||"").localeCompare(a.source||""));
   var doneSet = new Set(DB.done), wrongSet = new Set(DB.wrong), favSet = new Set(DB.favorites);
-  document.getElementById("bankResultCount").textContent = "找到 " + list.length + " / " + (BANK.length + CHOICE.length) + " 题，点击题目开始练习。";
+  document.getElementById("bankResultCount").textContent = "找到 " + list.length + " / " + totalAll + " 题，点击题目开始练习。";
   document.getElementById("bankResults").innerHTML = list.length ? list.map(function(q){
     var status = wrongSet.has(q.id) ? "待复习" : (doneSet.has(q.id) ? "已做过" : "未做过");
     var flags = "";
     if(DB.work[q.id]?.verdict === "accepted") flags += '<span class="status-pill ok">✓ AC</span>';
     if(favSet.has(q.id)) flags += '<span class="status-pill fav" aria-label="已收藏">★</span>';
-    return '<button type="button" class="bank-result" data-question="' + q.id + '">' +
+    return '<button type="button" class="bank-result" data-question="' + esc(q.id) + '">' +
       '<div class="bank-result-top"><strong>' + slotBadge(q) + esc(q.title || q.q) + '</strong>' + (flags ? '<span class="bank-flags">' + flags + '</span>' : '') + '</div>' +
       '<span class="bank-result-sub">' + esc((isChoice(q) ? "选择题 " + q.id : q.source) + " · " + q.cat + " · " + status) + '</span></button>';
   }).join("") : '<div class="empty">没有匹配的题目，请尝试其他关键词或放宽筛选条件。</div>';
@@ -4997,7 +5447,7 @@ function esc(s){
 }
 
 function buildList(cat){
-  var pool = BANK.filter(function(q){ return cat === "全部" || q.cat === cat; });
+  var pool = allPrograms().filter(function(q){ return cat === "全部" || q.cat === cat; });
   // 打乱顺序
   for(var i=pool.length-1;i>0;i--){
     var j = Math.floor(Math.random() * (i+1));
@@ -5010,7 +5460,7 @@ function startPractice(){
   if(!leaveReviewQueue()) return;
   if(practice.list.length===1 && practice.cat==="全部"){
     const group=DB.normalPractice;
-    practice.list=group ? group.ids.map(byId) : [];
+    practice.list=group ? group.ids.map(byId).filter(Boolean) : [];
     practice.cat=group?.cat || "全部";
     practice.idx=group?.idx || 0;
     practice.level=group?.level || "";
@@ -5064,12 +5514,14 @@ function bindPracticeOutcome(box, q){
 }
 
 function renderPractice(){
+  var progs = allPrograms(), customN = customPrograms().length;
   document.getElementById("practiceBankInfo").textContent =
-    "本站题库 · " + BANK.length + " 道编程题 · 含 " + BANK.filter(function(q){ return q.id >= 23; }).length + " 道扩展题目";
+    "本站题库 · " + progs.length + " 道编程题 · 含 " + BANK.filter(function(q){ return q.id >= 23; }).length + " 道扩展题目" +
+    (customN ? "与 " + customN + " 道自定义题" : "");
   var chips = document.getElementById("catChips");
-  chips.innerHTML = CATS.map(function(c){
+  chips.innerHTML = programCats().map(function(c){
     return '<button type="button" class="chip' + (c === practice.cat ? " active" : "") +
-           '" data-cat="' + c + '">' + c + '</button>';
+           '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
   }).join("");
 
   if(!practice.list.length){
@@ -5115,7 +5567,7 @@ function renderPractice(){
 
   resumeStudyTimer();
   var q = practice.list[practice.idx];
-  var samplesHtml = q.samples.map(function(s, i){
+  var samplesHtml = (q.samples || []).map(function(s, i){
     var inId = "sample-in-" + i;
     return '<div class="sample">' +
              '<div class="sample-bar"><span class="sample-label">样例 ' + (i + 1) + ' 输入</span>' + copyButtonHtml(inId, "复制", "样例 " + (i + 1) + " 输入") + '</div>' +
@@ -5124,6 +5576,13 @@ function renderPractice(){
              '<pre class="sample-pre">' + esc(s.out) + '</pre>' +
            '</div>';
   }).join("");
+  var refUrl = typeof problemRef === "function" ? problemRef(q) : "";
+  var refHtml = refUrl
+    ? '<div class="about prob-ref">' + (q.custom ? '自定义题目 · ' : '本站练习摘要 · 提交前请核对完整题面的数据范围与输入输出约定。') +
+      '<a href="' + esc(refUrl) + '" target="_blank" rel="noopener noreferrer">' +
+      (refUrl.startsWith("https://oj.shumeng.tech/") ? "完整题面与第三方 OJ 提交" : "原题 / 第三方 OJ 链接") + ' ↗</a></div>'
+    : (q.custom ? '<div class="about prob-ref">自定义题目（暂未设置外部 OJ 链接，可在「自定义题库」编辑补充）</div>' : '');
+  var editBtn = q.custom ? '<button type="button" class="favorite-btn" onclick="editCustomQuestion(\'' + esc(q.id) + '\')">✎ 编辑此题</button>' : '';
 
   box.innerHTML =
     '<div class="card problem-card">' +
@@ -5133,14 +5592,14 @@ function renderPractice(){
       '</div>' +
       '<div class="prob-title-row">' +
         '<h3 class="prob-title">' + esc(q.title) + '</h3>' +
-        favoriteHtml(q) +
+        '<div class="prob-title-actions">' + editBtn + favoriteHtml(q) + '</div>' +
       '</div>' +
       '<div class="prob-meta">时间限制 ' + esc(q.limit) + '</div>' +
-      '<div class="about prob-ref">本站练习摘要 · 提交前请核对完整题面的数据范围与输入输出约定。<a href="' + esc(problemRef(q)) + '" target="_blank" rel="noopener noreferrer">'+(problemRef(q).startsWith("https://oj.shumeng.tech/") ? "完整题面与第三方 OJ 提交" : "题意核对来源")+' ↗</a></div>' +
+      refHtml +
       '<div class="prob-sec"><h4>题目描述</h4><p>' + esc(q.desc) + '</p></div>' +
-      '<div class="prob-sec"><h4>输入格式</h4><p>' + esc(q.input) + '</p></div>' +
-      '<div class="prob-sec"><h4>输出格式</h4><p>' + esc(q.output) + '</p></div>' +
-      '<div class="prob-sec"><h4>输入输出样例</h4>' + samplesHtml + '</div>' +
+      (q.input ? '<div class="prob-sec"><h4>输入格式</h4><p>' + esc(q.input) + '</p></div>' : '') +
+      (q.output ? '<div class="prob-sec"><h4>输出格式</h4><p>' + esc(q.output) + '</p></div>' : '') +
+      (samplesHtml ? '<div class="prob-sec"><h4>输入输出样例</h4>' + samplesHtml + '</div>' : '') +
     '</div>' +
     '<div id="practiceOutcomeSlot">' + practiceOutcomeHtml(q) + '</div>';
 
@@ -5177,21 +5636,23 @@ function solutionHtml(q){
   var titleMap = {ok:"✅ 会做，保持住", mid:"🤔 有思路，对照看看差在哪", no:"❌ 不会没关系，先把这题看懂"};
   var inQueue = DB.reviewQueue?.ids[DB.reviewQueue.pos] === q.id;
   var prevBtn = !inQueue && practice.idx > 0 ? '<button type="button" class="btn ghost" data-prev-practice>← 上一题</button>' : '';
-  var highlighted = typeof highlightCpp === "function" ? highlightCpp(q.code) : esc(q.code);
+  var codeHtml = q.code
+    ? '<div class="code-head">' +
+        '<span class="code-head-title">C++14 参考代码</span>' +
+        '<div class="code-head-tools">' +
+          '<label class="wrap-toggle"><input type="checkbox" ' + (matchMedia("(max-width:600px)").matches?"checked":"") + ' onchange="toggleCodeWrap(this)"> 自动换行</label>' +
+          copyButtonHtml("refCodeBlock", "复制代码", "（C++14 参考解答）") +
+        '</div>' +
+      '</div>' +
+      '<pre class="code-block" id="refCodeBlock">' + (typeof highlightCpp === "function" ? highlightCpp(q.code) : esc(q.code)) + '</pre>'
+    : '<p class="about" style="margin-top:12px">本题暂未填写 C++14 参考代码，可在「自定义题库」点击编辑补充。</p>';
   return '<div class="card">' +
            '<div class="answer-box">' +
              '<div class="a-title ' + (practice.level === "ok" ? "ok" : practice.level === "no" ? "bad" : "") + '">' + titleMap[practice.level] + '</div>' +
-             '<div class="a-exp"><b>思路：</b>' + esc(q.hint) + '</div>' +
+             '<div class="a-exp"><b>思路：</b>' + esc(q.hint || "暂未填写思路提示") + '</div>' +
            '</div>' +
            (practice.eventId ? '<div class="revise-row"><label for="reviseAssess">修改本次自评</label><select id="reviseAssess" onchange="correctAssessment(this.value)">'+Object.entries({ok:"会做",mid:"有思路",no:"不会"}).map(([k,v])=>'<option value="'+k+'" '+(practice.level===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>' : '') +
-           '<div class="code-head">' +
-             '<span class="code-head-title">C++14 参考代码</span>' +
-             '<div class="code-head-tools">' +
-               '<label class="wrap-toggle"><input type="checkbox" ' + (matchMedia("(max-width:600px)").matches?"checked":"") + ' onchange="toggleCodeWrap(this)"> 自动换行</label>' +
-               copyButtonHtml("refCodeBlock", "复制代码", "（C++14 参考解答）") +
-             '</div>' +
-           '</div>' +
-           '<pre class="code-block" id="refCodeBlock">' + highlighted + '</pre>' +
+           codeHtml +
          '</div>' +
          '<div class="step-actions">' +
            prevBtn +
@@ -5273,7 +5734,7 @@ var choice = {
 };
 
 function buildChoiceList(cat){
-  var pool = CHOICE.filter(function(q){ return cat === "全部" || q.cat === cat; });
+  var pool = allChoices().filter(function(q){ return cat === "全部" || q.cat === cat; });
   for(var i = pool.length - 1; i > 0; i--){
     var j = Math.floor(Math.random() * (i + 1));
     var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
@@ -5303,9 +5764,9 @@ function bindChoiceActions(box, q){
 function renderChoice(){
   renderSpacedReview();
   var chips = document.getElementById("choiceChips");
-  chips.innerHTML = CHOICE_CATS.map(function(c){
+  chips.innerHTML = choiceCats().map(function(c){
     return '<button type="button" class="chip' + (c === choice.cat ? " active" : "") +
-           '" data-ccat="' + c + '">' + c + '</button>';
+           '" data-ccat="' + esc(c) + '">' + esc(c) + '</button>';
   }).join("");
 
   if(!choice.list.length){
@@ -5353,15 +5814,16 @@ function renderChoice(){
              '<span class="idx">' + letters[i] + '</span><span>' + esc(txt) + '</span>' +
            '</button>';
   }).join("");
+  var editBtn = q.custom ? '<button type="button" class="favorite-btn" onclick="editCustomQuestion(\'' + esc(q.id) + '\')">✎ 编辑此题</button>' : '';
 
   box.innerHTML =
     '<div class="card">' +
       '<div class="q-head">' +
         '<span class="q-tag">' + esc(q.cat) + '</span>' +
-        (DB.reviewQueue?.ids[DB.reviewQueue.pos]===q.id?"":"<span>第 "+(choice.idx+1)+" / "+choice.list.length+" 题</span>") +
+        '<span>' + (q.custom ? slotBadge(q) : '') + (DB.reviewQueue?.ids[DB.reviewQueue.pos]===q.id?"":"第 "+(choice.idx+1)+" / "+choice.list.length+" 题") + '</span>' +
       '</div>' +
       '<div class="q-text">' + esc(q.q) + '</div>' +
-      favoriteHtml(q) +
+      '<div class="prob-title-actions">' + editBtn + favoriteHtml(q) + '</div>' +
       '<div class="opts">' + optsHtml + '</div>' +
       '<div id="choiceAnswerSlot">' + (choice.revealed ? choiceAnswerHtml(q) : "") + '</div>' +
     '</div>' +
@@ -5384,7 +5846,7 @@ function choiceAnswerHtml(q){
            '<div class="a-title ' + (ok ? "ok" : "bad") + '">' +
              (ok ? "✅ 答对了" : "❌ 答错了，正确答案是 " + "ABCD"[q.ans]) +
            '</div>' +
-           '<div class="a-exp">' + esc(q.exp) + '</div>' +
+           '<div class="a-exp">' + esc(q.exp || "暂未填写解析") + '</div>' +
          '</div>';
 }
 
@@ -5517,7 +5979,7 @@ function renderWrong(){
    7. 统计
    ========================================================= */
 /* 按考点生成掌握率进度条（真题、选择题共用） */
-function progressHtml(src, cats){
+function progressHtml(src, cats, isProgram){
   var doneSet = new Set(DB.done);
   return cats.map(function(c){
     var total = 0, doneN = 0, attempts = 0, rightN = 0, passed = 0;
@@ -5525,11 +5987,11 @@ function progressHtml(src, cats){
       if(q.cat !== c) return;
       total++;
       if(doneSet.has(q.id)) doneN++;
-      if(src === BANK && DB.work[q.id]?.verdict === "accepted") passed++;
+      if(isProgram && DB.work[q.id]?.verdict === "accepted") passed++;
       var st = DB.qstat[q.id];
       if(st){ attempts += st.a; rightN += st.c; }
     });
-    if(src === BANK){
+    if(isProgram){
       var pct = total ? Math.round(passed / total * 100) : 0;
       return '<div class="progress-row">' +
                '<div class="p-top"><span>' + esc(c) + '</span><span class="p-val">登记 OJ 通过 ' + passed + ' / ' + total + ' 题</span></div>' +
@@ -5569,24 +6031,27 @@ function renderStats(){
   }).join("");
 
   // 各考点掌握度
+  var progs = allPrograms(), chs = allChoices();
+  var customCount = customPrograms().length + customChoices().length;
   document.getElementById("slotProgress").innerHTML=[1,2,3,4,5].map(n=>{
-    const group=BANK.filter(q=>questionSlot(q)===n);
+    const group=progs.filter(q=>questionSlot(q)===n);
     const ac=group.filter(q=>DB.work[q.id]?.verdict==="accepted").length;
     const pct=group.length?Math.round(ac/group.length*100):0;
     return '<div class="progress-row"><div class="p-top"><span>T'+n+'</span><span class="p-val">登记 OJ 通过 '+ac+' / '+group.length+' 题</span></div><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div></div>';
   }).join("");
-  document.getElementById("catProgress").innerHTML = progressHtml(BANK, CATS.slice(1));
-  document.getElementById("choiceProgress").innerHTML = progressHtml(CHOICE, CHOICE_CATS.slice(1));
+  document.getElementById("catProgress").innerHTML = progressHtml(progs, programCats().slice(1), true);
+  document.getElementById("choiceProgress").innerHTML = progressHtml(chs, choiceCats().slice(1), false);
 
   // 累计
   var ta = totalAnswered(), tsec = totalSeconds();
   var attempts = 0, correct = 0;
-  CHOICE.forEach(function(q){ var st = DB.qstat[q.id]; if(st){ attempts += st.a; correct += st.c; } });
+  chs.forEach(function(q){ var st = DB.qstat[q.id]; if(st){ attempts += st.a; correct += st.c; } });
   document.getElementById("totalStats").innerHTML =
     '<div class="goal-line"><span class="g-name">累计做题</span><span class="g-val">' + ta + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">累计学习时长</span><span class="g-val">' + (tsec>0 && tsec<60?Math.max(1,Math.floor(tsec))+' 秒':Math.floor(tsec/60)+' 分钟') + '</span></div>' +
-    '<div class="goal-line"><span class="g-name">编程真题</span><span class="g-val">' + BANK.length + ' 题</span></div>' +
-    '<div class="goal-line"><span class="g-name">基础选择题</span><span class="g-val">' + CHOICE.length + ' 题</span></div>' +
+    '<div class="goal-line"><span class="g-name">编程真题</span><span class="g-val">' + progs.length + ' 题</span></div>' +
+    '<div class="goal-line"><span class="g-name">基础选择题</span><span class="g-val">' + chs.length + ' 题</span></div>' +
+    (customCount ? '<div class="goal-line"><span class="g-name">其中自定义题目</span><span class="g-val">' + customCount + ' 题</span></div>' : '') +
     '<div class="goal-line"><span class="g-name">已做过的题</span><span class="g-val">' + DB.done.length + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">错题本</span><span class="g-val">' + DB.wrong.length + ' 题</span></div>' +
     '<div class="goal-line"><span class="g-name">已攻克（标记掌握）</span><span class="g-val">' + DB.mastered.length + ' 题</span></div>' +
@@ -5921,6 +6386,7 @@ async function init(){
         if(!confirm("将「" + sourceName + "」的学习数据导入当前档案「" + activeProfile.name + "」并替换其记录。其他档案不受影响，当前用户 ID 保持不变。确定继续吗？")) return;
         if(!writeProfile(imported, true)) return;
         DB = imported;
+        invalidateBankIndex();
         restoreProgress();
         go(DB.progress ? DB.progress.view : "me");
         toast("导入成功");
@@ -5941,6 +6407,7 @@ async function init(){
     var cleared = blankDB();
     if(!writeProfile(cleared, true)) return;
     DB = cleared;
+    invalidateBankIndex();
     restoreProgress(); go("me");
     toast("当前档案已清空");
   };

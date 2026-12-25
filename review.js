@@ -1,12 +1,16 @@
+function _programs(){ return typeof allPrograms === "function" ? allPrograms() : BANK; }
+function _choices(){ return typeof allChoices === "function" ? allChoices() : CHOICE; }
 function readReviewQueue(raw){
+  const totalCount=_programs().length+_choices().length;
   if(!raw || !["daily","wrong","spaced"].includes(raw.mode) || !Array.isArray(raw.ids) ||
-    raw.ids.length > BANK.length+CHOICE.length || !raw.ids.every(byId) || !Number.isInteger(raw.pos) ||
+    raw.ids.length > totalCount || !raw.ids.every(byId) || !Number.isInteger(raw.pos) ||
     raw.pos<0 || raw.pos>=raw.ids.length) return null;
   const ids=raw.ids.map(id=>byId(id).id);
   if(new Set(ids).size!==ids.length || (raw.mode==="daily" && ids.length!==3)) return null;
   return {mode:raw.mode,ids,pos:raw.pos,day:validDate(raw.day)?raw.day:""};
 }
 function readDailyPlan(raw){
+  const totalCount=_programs().length+_choices().length;
   if(!raw || raw.version!==2 || !validDate(raw.day) || !Array.isArray(raw.ids) ||
      raw.ids.length!==3 || !raw.ids.every(byId)) return null;
   const ids=raw.ids.map(id=>byId(id).id);
@@ -15,7 +19,7 @@ function readDailyPlan(raw){
   for(const id of ids){
     if(["已作答","已跳过","已走过"].includes(raw.steps?.[id])) steps[id]=raw.steps[id];
   }
-  const recent=Array.isArray(raw.recent) && raw.recent.length<=BANK.length+CHOICE.length
+  const recent=Array.isArray(raw.recent) && raw.recent.length<=totalCount
     ? [...new Set(raw.recent.map(id=>byId(id)?.id).filter(id=>id!==undefined))] : [];
   return {version:2,day:raw.day,ids,steps,recent};
 }
@@ -31,20 +35,21 @@ function dueChoices(){
     const due=dkey(shiftDay(new Date(row.at),[1,2,4,7,14][streak]));
     schedule.set(row.questionId,{streak,day,due});
   }
-  return CHOICE.filter(q=>schedule.has(q.id)?schedule.get(q.id).due<=today():(DB.done.includes(q.id)||DB.qstat[q.id]?.a>0)).map(q=>q.id);
+  return _choices().filter(q=>schedule.has(q.id)?schedule.get(q.id).due<=today():(DB.done.includes(q.id)||DB.qstat[q.id]?.a>0)).map(q=>q.id);
 }
 function coolingMistakes(){
   const cutoff=dkey(shiftDay(new Date(today()+"T12:00:00"),-3));
   return new Set(DB.wrong.filter(id=>DB.reviewOffers[id]>cutoff));
 }
 function planThree(previous=[], cooling=coolingMistakes()){
+  const progs=_programs(), chs=_choices();
   const excluded=new Set(previous), chosen=[];
   const wrong=rankedWrong(), due=dueChoices();
   const available=id=>!excluded.has(id) && !cooling.has(id);
-  const easy=BANK.filter(q=>questionSlot(q)<=2).map(q=>q.id);
+  const easy=progs.filter(q=>questionSlot(q)<=2).map(q=>q.id);
   const recent=new Map(DB.history.map(row=>[row.questionId,Date.parse(row.at)]));
   const reviewOrder=easy.slice().sort((a,b)=>(recent.get(a)||0)-(recent.get(b)||0));
-  const hard=BANK.filter(q=>questionSlot(q)>=3).sort((a,b)=>questionSlot(a)-questionSlot(b)).map(q=>q.id);
+  const hard=progs.filter(q=>questionSlot(q)>=3).sort((a,b)=>questionSlot(a)-questionSlot(b)).map(q=>q.id);
   const doneSet=new Set(DB.done);
   const fresh=ids=>ids.filter(id=>!doneSet.has(id));
   function pick(ids){
@@ -56,7 +61,7 @@ function planThree(previous=[], cooling=coolingMistakes()){
   if(!chosen.some(id=>questionSlot(byId(id))>=3)) pick([...fresh(hard),...hard]);
   if(chosen.length<3) pick([...due,...fresh(easy),...reviewOrder]);
   // If a whole slot is cooling down, use another eligible question first.
-  const pool=[...reviewOrder,...hard,...CHOICE.map(q=>q.id)];
+  const pool=[...reviewOrder,...hard,...chs.map(q=>q.id)];
   for(const id of pool){
     if(chosen.length===3) break;
     if(available(id) && !chosen.includes(id)) chosen.push(id);
@@ -70,7 +75,7 @@ function planThree(previous=[], cooling=coolingMistakes()){
   return chosen;
 }
 function setDailyPlan(recent=[]){
-  const cooling=coolingMistakes(), total=BANK.length+CHOICE.length;
+  const cooling=coolingMistakes(), total=_programs().length+_choices().length;
   // Keep three eligible candidates. At the end of a rotation, release only
   // the oldest offers needed to fill the last group alongside unseen questions.
   const useCooldown=total-cooling.size>=3;

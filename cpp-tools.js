@@ -417,19 +417,22 @@ function mountCppTools(q, mount){
 
   ojBtn.onclick = async () => {
     const code = editor.value.trim();
+    const url = typeof problemRef === "function" ? problemRef(q) : "";
+    let copied = false;
     if(code){
       try{
-        if(navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(editor.value);
-        else if(typeof legacyCopy === "function") legacyCopy(editor.value);
-        if(typeof toast === "function") toast("C++ 代码已复制，正在打开评测页");
+        if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(editor.value); copied = true; }
+        else if(typeof legacyCopy === "function"){ copied = legacyCopy(editor.value); }
       }catch{
-        let ok = false;
-        try{ if(typeof legacyCopy === "function") ok = legacyCopy(editor.value); }catch{}
-        if(typeof toast === "function") toast(ok ? "C++ 代码已复制，正在打开评测页" : "正在打开评测页");
+        try{ if(typeof legacyCopy === "function") copied = legacyCopy(editor.value); }catch{}
       }
     }
-    const url = typeof problemRef === "function" ? problemRef(q) : "";
-    if(url) window.open(url, "_blank", "noopener,noreferrer");
+    if(url){
+      if(typeof toast === "function") toast(copied ? "C++ 代码已复制，正在打开评测页" : "正在打开评测页");
+      window.open(url, "_blank", "noopener,noreferrer");
+    }else if(typeof toast === "function"){
+      toast(copied ? "C++ 代码已复制（该自定义题未填 OJ 链接）" : "该自定义题未填写外部 OJ 链接，可在「自定义题库」编辑补充");
+    }
   };
 
   stlBtn.onclick = openStlDialog;

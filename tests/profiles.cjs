@@ -23,7 +23,7 @@ const server = http.createServer((req,res) => {
     return;
   }
   if(req.url==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);return;}
-  const assets=['sw.js','icon-192.png','icon-512.png','manifest.webmanifest','cpp-tools.js','paper.js','review.js'];
+  const assets=['sw.js','icon-192.png','icon-512.png','manifest.webmanifest','cpp-tools.js','custom-bank.js','paper.js','review.js'];
   if(assets.includes(req.url.slice(1))){res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':req.url.endsWith('.png')?'image/png':req.url.endsWith('.webmanifest')?'application/manifest+json':'text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,req.url.slice(1))));return;}
   res.setHeader('Content-Type','text/html; charset=utf-8');
   res.end(req.url === '/seed' ? '<!doctype html><title>Test setup</title>' : html);
@@ -514,6 +514,109 @@ async function importData(page,data) {
     assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'dark');
     await page.selectOption('#themeSelect','system');
     assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'light dark');
+    await context.close();
+  });
+  await check('custom question studio supports UI CRUD, JSON packs, full workflow integration, profile isolation and clean deletion',async()=>{
+    const {context,page}=await setup();
+    await go(page,'custom');
+    assert.match(await page.textContent('#customCountSummary'),/0 道自定义题/);
+    // Validate empty submit is blocked with accessible inline error
+    await page.click('#customSubmitBtn');
+    assert.equal(await page.locator('#customFormError').isVisible(),true);
+    // Create custom C++14 programming question via form
+    await page.fill('#cfProgTitle','校园区间求和');
+    await page.fill('#cfProgCat','线段树专题');
+    await page.selectOption('#cfProgSlot','3');
+    await page.fill('#cfProgSource','洛谷 P3372');
+    await page.fill('#cfProgUrl','https://www.luogu.com.cn/problem/P3372');
+    await page.fill('#cfProgDesc','维护长度 n <= 10^5 的序列，元素 <= 10^9，支持区间求和。');
+    await page.fill('#cfProgInput','第一行 n, q');
+    await page.fill('#cfProgOutput','每次询问一行整数');
+    await page.fill('#customSamplesBox [data-sample-in]','3 1\n1 2 3\n1 3');
+    await page.fill('#customSamplesBox [data-sample-out]','6');
+    await page.fill('#cfProgHint','使用 long long 防止 64 位溢出');
+    await page.fill('#cfProgCode','#include <iostream>\nusing namespace std;\nint main(){ long long x=0; cout<<x<<"\\n"; return 0; }');
+    await page.click('#customSubmitBtn');
+    assert.match(await page.textContent('#customCountSummary'),/1 道自定义题/);
+    // Verify custom question shows in bank filter & opens seamlessly in practice
+    await go(page,'bank');
+    await page.selectOption('#bankType','custom');
+    assert.equal(await page.locator('#bankResults [data-question]').count(),1);
+    await page.selectOption('#bankCat','线段树专题');
+    assert.equal(await page.locator('#bankResults [data-question]').count(),1);
+    await page.locator('#bankResults [data-question]').first().click();
+    assert.match(await page.textContent('#practiceBody .slot-badge'),/自定义 · T3/);
+    await page.fill('#studyCode','#include <bits/stdc++.h>\nusing namespace std;\nint main(){ int x; cin>>x; cout<<x<<endl; return 0; }');
+    await page.click('[data-lint-cpp]');
+    assert.match(await page.textContent('.cpp-lint-report'),/32 位 int/);
+    await page.click('[data-lv="mid"]');
+    assert.ok(await page.locator('#refCodeBlock .tok-kw').count()>0);
+    await page.click('[data-favorite]');
+    await page.reload();await ready(page);
+    assert.equal((await read(page)).db.customBank.length,1);
+    assert.match(await page.textContent('.prob-title'),/校园区间求和/);
+    // Edit custom question from practice page
+    await page.getByRole('button',{name:/编辑此题/}).click();
+    await page.fill('#cfProgTitle','校园区间求和（已修改）');
+    await page.click('#customSubmitBtn');
+    assert.match(await page.textContent('#customListBox'),/校园区间求和（已修改）/);
+    // Create custom choice question via form and answer wrong -> enters wrong-book & stats
+    await page.click('#btnNewCustomChoice');
+    await page.fill('#cfChoiceCat','STL进阶');
+    await page.fill('#cfChoiceQ','std::map 底层通常是哪种数据结构？');
+    await page.fill('#cfChoiceOpt0','哈希表');
+    await page.fill('#cfChoiceOpt1','红黑树');
+    await page.fill('#cfChoiceOpt2','跳表');
+    await page.fill('#cfChoiceOpt3','二叉堆');
+    await page.check('#cfAns1');
+    await page.fill('#cfChoiceExp','std::map 通常基于红黑树实现。');
+    await page.click('#customSubmitBtn');
+    assert.match(await page.textContent('#customCountSummary'),/2 道自定义题/);
+    await page.locator('#customListBox [data-custom-open]').nth(1).click();
+    await page.keyboard.press('a');
+    assert.match(await page.textContent('#choiceAnswerSlot'),/答错了/);
+    await go(page,'wrong');
+    assert.match(await page.textContent('#wrongBody'),/红黑树|std::map/);
+    await go(page,'stats');
+    assert.match(await page.textContent('#totalStats'),/其中自定义题目/);
+    // Export custom JSON pack and verify profile isolation + merge/replace import
+    await go(page,'custom');
+    const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#btnExportCustomPack')]);
+    const packText=fs.readFileSync(await dl.path(),'utf8');
+    const packObj=JSON.parse(packText);
+    assert.equal(packObj.format,'csp-helper-pack');
+    assert.equal(packObj.programs.length,1);assert.equal(packObj.choices.length,1);
+    const profA=(await read(page)).id;
+    await create(page,'题包隔离用户');
+    await go(page,'custom');
+    assert.match(await page.textContent('#customCountSummary'),/0 道自定义题/);
+    await page.click('#btnLoadDemoPack');
+    assert.match(await page.textContent('#customCountSummary'),/2 道自定义题/);
+    // Paste-import exported pack in merge mode -> 4 total
+    await page.fill('#customJsonPaste',packText);
+    await page.click('#btnImportPastePack');
+    assert.match(await page.textContent('#customCountSummary'),/4 道自定义题/);
+    // File-import in replace mode -> 2 total
+    await page.check('#cfImportReplace');
+    page.once('dialog',d=>d.accept());
+    await page.setInputFiles('#customPackFile',{name:'pack.json',mimeType:'application/json',buffer:Buffer.from(packText)});
+    await page.waitForFunction(()=>document.getElementById('customCountSummary').textContent.includes('2 道自定义题'));
+    // Switch back to Profile A and delete a question that has history/wrong/favorite -> reload must succeed cleanly
+    await select(page,profA);
+    await go(page,'custom');
+    page.once('dialog',d=>d.accept());
+    await page.locator('#customListBox [data-custom-del]').first().click();
+    assert.match(await page.textContent('#customCountSummary'),/1 道自定义题/);
+    await page.reload();await ready(page);
+    assert.equal(await page.evaluate(()=>storageReadFailed),false);
+    assert.equal((await read(page)).db.customBank.length,0);
+    assert.equal((await read(page)).db.customChoice.length,1);
+    // Check zero mobile horizontal overflow on #page-custom at 320px and 390px
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:844});
+      await go(page,'custom');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'custom page overflow at '+width);
+    }
     await context.close();
   });
   assert.deepEqual(errors,[],'browser console exceptions');
