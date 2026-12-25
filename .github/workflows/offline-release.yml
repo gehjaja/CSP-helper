@@ -55,4 +55,4 @@ jobs:
         run: |
           echo '6671ef30302c708cbb87152c877bbf8fa0fd55f40e4a8b2e65b7dce8c0d4bb86  downloads/CSP-helper-v1.0.apk' | sha256sum -c -
           tag=$(cat windows/version.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --title "CSP 备考助手 v1.2 · Windows 离线版" --notes "新增自定义题库、JSON 题包与两套模拟。洛谷题目链接在内置页签打开。此版移除 Python 运行和参考解答，保留旧档案的 Python 草稿。题库、C++14 模板与坑点自检可断网使用，洛谷评测需要联网与洛谷账号。" installers/*.exe downloads/CSP-helper-v1.0.apk
+          gh release create "$tag" --target "$GITHUB_SHA" --title "CSP 备考助手 $tag · Windows 离线版" --notes "内置便携 C++14 编译器（w64devkit g++）、自定义题库、JSON 题包与两套模拟，支持完全断网编译测样例与自定义输入调试；洛谷题目链接在内置页签打开（洛谷评测需要联网与洛谷账号）。" installers/*.exe downloads/CSP-helper-v1.0.apk

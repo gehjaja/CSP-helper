@@ -82,6 +82,19 @@ assert.throws(()=>context.parseCustomPack({q:'Bad ans',opts:['a','b','c','d'],an
 assert.throws(()=>context.parseCustomPack({title:'',desc:'d'}), /title/);
 console.log('Custom question bank schema, pack parser, security checks, and export round-trip passed.');
 
+const { matchesExpected } = require(path.join(__dirname, '../local-judge.cjs'));
+assert.equal(matchesExpected('  42\r\n', '42'), true, 'leading spaces and CRLF should match');
+assert.equal(matchesExpected('\n42\n\n', '42'), true, 'leading/trailing blank lines should match');
+assert.equal(matchesExpected('1020304050607', '0001020304050607'), false, 'missing hex leading zeros must be WA');
+assert.equal(matchesExpected('9007199254740992', '9007199254740993'), false, '64-bit int off-by-1 must be WA');
+assert.equal(matchesExpected('42.00005', '42'), false, 'float against integer expected must be WA');
+assert.equal(matchesExpected('-1.2247449', '-1.2247448714'), true, 'float within 1e-4 should match');
+assert.equal(matchesExpected('-0.0000000000', '0.0000000000'), true, 'negative zero float should match');
+assert.equal(matchesExpected('50', '50.0000000000'), true, 'integer matching float expected should match');
+assert.equal(matchesExpected('1000000.05', '1000000.00'), true, 'relative float tolerance should match');
+assert.equal(matchesExpected('1.001', '1.000'), false, 'float outside tolerance must be WA');
+console.log('Offline C++14 judge output matcher edge cases passed.');
+
 const compiler = process.env.CXX;
 if(compiler){
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),'ziyong12-bank-'));

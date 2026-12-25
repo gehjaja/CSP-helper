@@ -29,13 +29,44 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>activeProfile && !profileBusy);
     assert.equal(await page.evaluate(()=>BANK.length),71);
     await page.evaluate(()=>openQuestion(41));
-    await page.click('#insertTemplateBtn');
-    assert.match(await page.inputValue('#studyCode'),/#include <bits\/stdc\+\+\.h>/);
-    await page.click('[data-lint-cpp]');
-    assert.match(await page.textContent('.cpp-lint-report'),/未发现|提示|注意/);
+    await page.waitForSelector('[data-run-cpp]:not([hidden])',{timeout:10000});
+    assert.match(await page.textContent('[data-judge-status]'),/已就绪/);
+    // Verify WA verdict first
+    await page.fill('#studyCode','#include <iostream>\nusing namespace std;\nint main(){ cout << 0 << "\\n"; return 0; }');
+    await page.click('[data-run-cpp]');
+    await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent),null,{timeout:20000});
+    // Verify AC verdict with reference C++14 solution for Q41
+    const sol=await page.evaluate(()=>byId(41).code);
+    await page.fill('#studyCode',sol);
+    await page.click('[data-run-cpp]');
+    await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent),null,{timeout:20000});
+    assert.match(await page.textContent('.cpp-judge-report'),/样例通过 2 \/ 2/);
+    // Verify security checks on Launcher.cs (missing X-CSP-Judge & cross-site Sec-Fetch-Site)
+    const blockedRes=await fetch('http://127.0.0.1:41763/api/judge/run',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+    });
+    assert.equal(blockedRes.status,403);
+    const crossSiteRes=await fetch('http://127.0.0.1:41763/api/judge/run',{
+      method:'POST',headers:{'Content-Type':'application/json','X-CSP-Judge':'1','Sec-Fetch-Site':'cross-site'},
+      body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+    });
+    assert.equal(crossSiteRes.status,403);
+    // Verify large unread stdin (>16KB) into infinite loop cleanly hits TLE without pipe deadlock
+    const tleRes=await page.evaluate(async()=>runLocalJudge('int main(){ while(true){} }',[{in:'1 '.repeat(10000),out:''}],600));
+    assert.equal(tleRes.status,'TLE');
+    // Verify 64-bit integer off-by-1 is strictly WA (not falsely matched by float tolerance)
+    const int64Res=await page.evaluate(async()=>runLocalJudge('#include <iostream>\nint main(){ std::cout << 9007199254740992LL << "\\n"; }',[{in:'',out:'9007199254740993'}],2000));
+    assert.equal(int64Res.status,'WA');
+    // Verify custom stdin execution
+    await page.click('.custom-judge summary');
+    await page.fill('#customJudgeInput','3\n2 4 2');
+    await page.click('[data-run-custom-cpp]');
+    await page.waitForFunction(()=>/运行完成/.test(document.querySelector('.custom-judge-output').textContent),null,{timeout:20000});
+    assert.match(await page.textContent('.custom-judge-output'),/6/);
     await page.click('[data-lv="ok"]');
     assert.match(await page.textContent('#refCodeBlock'),/#include/);
     await page.reload(); await page.waitForFunction(()=>activeProfile && DB.done.includes(41));
-    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, C++ tools and saved progress passed');
+    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/TLE/64-bit/custom stdin) and saved progress passed');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
