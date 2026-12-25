@@ -362,6 +362,16 @@ function clearCustomFormValidation(){
   });
 }
 
+function resetCustomStudio(){
+  if(!customStudioBound) return;
+  resetCustomForm("program");
+  document.getElementById("customJsonPaste").value = "";
+  document.getElementById("customPackFile").value = "";
+  document.getElementById("customImportStatus").textContent = "";
+  document.getElementById("cfImportMerge").checked = true;
+  document.getElementById("customListBox").replaceChildren();
+}
+
 function resetCustomForm(targetType){
   editingCustomId = "";
   const form = document.getElementById("customQuestionForm");

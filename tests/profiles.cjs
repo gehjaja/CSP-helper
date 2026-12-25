@@ -63,7 +63,7 @@ async function importData(page,data) {
     });
     const links=page.getByRole('navigation',{name:'下载安装包'}).getByRole('link');
     await page.setViewportSize({width:320,height:844});
-    for(const [i,filename] of ['v1.1.0/CSP-helper-Windows-v1.1-Setup.exe','v1.0.0/CSP-helper-v1.0.apk'].entries()){
+    for(const [i,filename] of ['v1.2.0/CSP-helper-Windows-v1.2-Setup.exe','v1.0.0/CSP-helper-v1.0.apk'].entries()){
       assert.equal(await links.nth(i).getAttribute('href'),'https://github.com/gehjaja/CSP-helper/releases/download/'+filename);
       const box=await links.nth(i).boundingBox();
       assert.ok(box && box.x>=0 && box.x+box.width<=320 && box.y<80);
@@ -514,6 +514,33 @@ async function importData(page,data) {
     assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'dark');
     await page.selectOption('#themeSelect','system');
     assert.equal(await page.getAttribute('meta[name="color-scheme"]','content'),'light dark');
+    await context.close();
+  });
+  await check('custom editor and pending JSON belong only to the active profile',async()=>{
+    const {context,page}=await setup();
+    const first=(await read(page)).id;
+    await go(page,'custom');
+    await page.click('#btnLoadDemoPack');
+    await page.locator('[data-custom-edit]').first().click();
+    await page.fill('#cfProgTitle','Private draft A');
+    await page.fill('#customJsonPaste','Private pack A');
+    await page.check('#cfImportReplace');
+    await create(page,'B');
+    await go(page,'custom');
+    assert.equal(await page.inputValue('#cfProgTitle'),'');
+    assert.equal(await page.inputValue('#customJsonPaste'),'');
+    assert.ok(await page.isChecked('#cfImportMerge'));
+    assert.ok(await page.isHidden('#customCancelEdit'));
+    await page.click('#btnLoadDemoPack');
+    const original=(await read(page)).db.customBank[0].title;
+    await page.fill('#cfProgTitle','Draft B');
+    await go(page,'bank');
+    await go(page,'custom');
+    assert.equal(await page.inputValue('#cfProgTitle'),'Draft B');
+    await select(page,first);
+    await go(page,'custom');
+    assert.equal(await page.inputValue('#cfProgTitle'),'');
+    assert.equal((await read(page)).db.customBank[0].title,original);
     await context.close();
   });
   await check('custom question studio supports UI CRUD, JSON packs, full workflow integration, profile isolation and clean deletion',async()=>{

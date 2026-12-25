@@ -997,7 +997,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
     <div class="bar-row">
       <h1 id="barTitle">备考总览</h1>
       <nav class="release-links" aria-label="下载安装包">
-        <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.1.0/CSP-helper-Windows-v1.1-Setup.exe">Windows 安装包</a>
+        <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.2.0/CSP-helper-Windows-v1.2-Setup.exe">Windows 安装包</a>
         <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.0.0/CSP-helper-v1.0.apk">安卓 APK</a>
       </nav>
     </div>
@@ -4685,6 +4685,7 @@ function captureProgress(){
 }
 
 function restoreProgress(){
+  resetCustomStudio();
   clearTimeout(draftSaveTimer);
   draftSaveTimer = null;
   draftSavePending = false;
@@ -6385,6 +6386,7 @@ async function init(){
         var sourceName = parsed.schemaVersion === 2 && parsed.user ? String(parsed.user.name) : "旧版备份";
         if(!confirm("将「" + sourceName + "」的学习数据导入当前档案「" + activeProfile.name + "」并替换其记录。其他档案不受影响，当前用户 ID 保持不变。确定继续吗？")) return;
         if(!writeProfile(imported, true)) return;
+        profileEpoch++;
         DB = imported;
         invalidateBankIndex();
         restoreProgress();
@@ -6406,6 +6408,7 @@ async function init(){
     if(!confirm("确定清空「" + activeProfile.name + "」的学习数据吗？仅清除这个档案的答题、错题、收藏、进度和设置。建议先导出备份，其他档案不受影响。")) return;
     var cleared = blankDB();
     if(!writeProfile(cleared, true)) return;
+    profileEpoch++;
     DB = cleared;
     invalidateBankIndex();
     restoreProgress(); go("me");
