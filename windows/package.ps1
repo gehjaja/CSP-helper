@@ -2,14 +2,10 @@ param([Parameter(Mandatory)][string]$OutputDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $site = Join-Path $OutputDir 'site'
-$runtime = Join-Path $site 'runtime'
-New-Item -ItemType Directory -Force -Path $runtime | Out-Null
+New-Item -ItemType Directory -Force -Path $site | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-foreach ($name in 'index.html','runner.js','paper.js','review.js','python-refs.js','icon-192.png','icon-512.png','manifest.webmanifest','sample-frame.html','sw.js') {
+foreach ($name in 'index.html','cpp-tools.js','custom-bank.js','paper.js','review.js','icon-192.png','icon-512.png','manifest.webmanifest','sw.js') {
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination $site
-}
-foreach ($name in 'pyodide.js','pyodide.asm.js','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json') {
-    Copy-Item -LiteralPath (Join-Path $root "node_modules/pyodide/$name") -Destination $runtime
 }
 function Replace-Text($name,$old,$new) {
     $file=Join-Path $site $name
@@ -17,10 +13,7 @@ function Replace-Text($name,$old,$new) {
     if (!$content.Contains($old)) { throw "Missing packaging marker in $name" }
     [IO.File]::WriteAllText($file,$content.Replace($old,$new),$utf8)
 }
-Replace-Text 'sample-frame.html' 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' 'http://127.0.0.1:41763/runtime/'
-Replace-Text 'sample-frame.html' 'https://cdn.jsdelivr.net' 'http://127.0.0.1:41763'
-Replace-Text 'runner.js' '首次运行需要联网加载 Python 环境。' 'Python 环境已随离线版安装。'
-Replace-Text 'index.html' '运行 Python 样例与外部 OJ 需要联网。' 'Python 样例可离线运行，外部 OJ 需要联网。'
+Replace-Text 'index.html' '离线题库已就绪，可断网答题、写 C++ 草稿、查 STL 速查与看参考解法。外部 OJ 评测需要联网。' '离线版已内置全部题库与 C++14 工具，可完全断网使用；外部 OJ 评测需要联网。'
 # The local server always serves the installed version, including after upgrades.
 Replace-Text 'index.html' 'navigator.serviceWorker.register("./sw.js")' 'Promise.resolve()'
 Replace-Text 'index.html' '.then(()=>navigator.serviceWorker.ready)' ''

@@ -1,12 +1,16 @@
+function _programs(){ return typeof allPrograms === "function" ? allPrograms() : BANK; }
+function _choices(){ return typeof allChoices === "function" ? allChoices() : CHOICE; }
 function readReviewQueue(raw){
+  const totalCount=_programs().length+_choices().length;
   if(!raw || !["daily","wrong","spaced"].includes(raw.mode) || !Array.isArray(raw.ids) ||
-    raw.ids.length > BANK.length+CHOICE.length || !raw.ids.every(byId) || !Number.isInteger(raw.pos) ||
+    raw.ids.length > totalCount || !raw.ids.every(byId) || !Number.isInteger(raw.pos) ||
     raw.pos<0 || raw.pos>=raw.ids.length) return null;
   const ids=raw.ids.map(id=>byId(id).id);
   if(new Set(ids).size!==ids.length || (raw.mode==="daily" && ids.length!==3)) return null;
   return {mode:raw.mode,ids,pos:raw.pos,day:validDate(raw.day)?raw.day:""};
 }
 function readDailyPlan(raw){
+  const totalCount=_programs().length+_choices().length;
   if(!raw || raw.version!==2 || !validDate(raw.day) || !Array.isArray(raw.ids) ||
      raw.ids.length!==3 || !raw.ids.every(byId)) return null;
   const ids=raw.ids.map(id=>byId(id).id);
@@ -15,7 +19,7 @@ function readDailyPlan(raw){
   for(const id of ids){
     if(["已作答","已跳过","已走过"].includes(raw.steps?.[id])) steps[id]=raw.steps[id];
   }
-  const recent=Array.isArray(raw.recent) && raw.recent.length<=BANK.length+CHOICE.length
+  const recent=Array.isArray(raw.recent) && raw.recent.length<=totalCount
     ? [...new Set(raw.recent.map(id=>byId(id)?.id).filter(id=>id!==undefined))] : [];
   return {version:2,day:raw.day,ids,steps,recent};
 }
@@ -31,21 +35,23 @@ function dueChoices(){
     const due=dkey(shiftDay(new Date(row.at),[1,2,4,7,14][streak]));
     schedule.set(row.questionId,{streak,day,due});
   }
-  return CHOICE.filter(q=>schedule.has(q.id)?schedule.get(q.id).due<=today():(DB.done.includes(q.id)||DB.qstat[q.id]?.a>0)).map(q=>q.id);
+  return _choices().filter(q=>schedule.has(q.id)?schedule.get(q.id).due<=today():(DB.done.includes(q.id)||DB.qstat[q.id]?.a>0)).map(q=>q.id);
 }
 function coolingMistakes(){
   const cutoff=dkey(shiftDay(new Date(today()+"T12:00:00"),-3));
   return new Set(DB.wrong.filter(id=>DB.reviewOffers[id]>cutoff));
 }
 function planThree(previous=[], cooling=coolingMistakes()){
+  const progs=_programs(), chs=_choices();
   const excluded=new Set(previous), chosen=[];
   const wrong=rankedWrong(), due=dueChoices();
   const available=id=>!excluded.has(id) && !cooling.has(id);
-  const easy=BANK.filter(q=>questionSlot(q)<=2).map(q=>q.id);
+  const easy=progs.filter(q=>questionSlot(q)<=2).map(q=>q.id);
   const recent=new Map(DB.history.map(row=>[row.questionId,Date.parse(row.at)]));
   const reviewOrder=easy.slice().sort((a,b)=>(recent.get(a)||0)-(recent.get(b)||0));
-  const hard=BANK.filter(q=>questionSlot(q)>=3).sort((a,b)=>questionSlot(a)-questionSlot(b)).map(q=>q.id);
-  const fresh=ids=>ids.filter(id=>!DB.done.includes(id));
+  const hard=progs.filter(q=>questionSlot(q)>=3).sort((a,b)=>questionSlot(a)-questionSlot(b)).map(q=>q.id);
+  const doneSet=new Set(DB.done);
+  const fresh=ids=>ids.filter(id=>!doneSet.has(id));
   function pick(ids){
     const id=ids.find(id=>available(id) && !chosen.includes(id));
     if(id!==undefined) chosen.push(id);
@@ -55,7 +61,7 @@ function planThree(previous=[], cooling=coolingMistakes()){
   if(!chosen.some(id=>questionSlot(byId(id))>=3)) pick([...fresh(hard),...hard]);
   if(chosen.length<3) pick([...due,...fresh(easy),...reviewOrder]);
   // If a whole slot is cooling down, use another eligible question first.
-  const pool=[...reviewOrder,...hard,...CHOICE.map(q=>q.id)];
+  const pool=[...reviewOrder,...hard,...chs.map(q=>q.id)];
   for(const id of pool){
     if(chosen.length===3) break;
     if(available(id) && !chosen.includes(id)) chosen.push(id);
@@ -69,7 +75,7 @@ function planThree(previous=[], cooling=coolingMistakes()){
   return chosen;
 }
 function setDailyPlan(recent=[]){
-  const cooling=coolingMistakes(), total=BANK.length+CHOICE.length;
+  const cooling=coolingMistakes(), total=_programs().length+_choices().length;
   // Keep three eligible candidates. At the end of a rotation, release only
   // the oldest offers needed to fill the last group alongside unseen questions.
   const useCooldown=total-cooling.size>=3;
@@ -102,7 +108,12 @@ function renderDailyReview(){
   document.getElementById("todayReview").innerHTML=plan.ids.map((id,index)=>{
     const q=byId(id), current=active?.pos===index;
     const status=current?(currentStepAnswered(active)?"已作答，待进入下一步":"当前题"):plan.steps[id]||"待练";
-    return '<p>'+slotBadge(q)+esc(q.title||q.q)+' <small>· '+(DB.wrong.includes(id)?"错题巩固":DB.done.includes(id)?"复习":"新题")+" · "+status+'</small></p>';
+    const statusCls=status.startsWith("已作答")?"ok":status==="当前题"?"current":status==="已跳过"?"muted":"";
+    const reason=DB.wrong.includes(id)?"错题巩固":DB.done.includes(id)?"复习":"新题";
+    return '<div class="daily-item'+(current?' is-current':'')+'">'+
+      '<div class="daily-item-main">'+slotBadge(q)+'<span class="daily-item-title">'+esc(q.title||q.q)+'</span></div>'+
+      '<div class="daily-item-meta"><span class="daily-tag">'+reason+'</span><span class="status-pill '+statusCls+'">'+status+'</span></div>'+
+    '</div>';
   }).join("");
   const button=document.getElementById("startDaily");
   button.disabled=!active && completed===plan.ids.length;
@@ -156,8 +167,9 @@ function startReview(mode){
 function renderReviewStep(box,q,button){
   const group=DB.reviewQueue;
   if(group?.ids[group.pos]!==q.id) return;
-  const info=document.createElement("p");info.className="about";
-  info.textContent=(group.day && group.day!==today()?group.day+" 的复习 · ":"")+"本组第 "+(group.pos+1)+" / "+group.ids.length+" 题，后面还有 "+(group.ids.length-group.pos-1)+" 题";box.prepend(info);
+  let info=box.querySelector(".review-banner");
+  if(!info){info=document.createElement("p");info.className="review-banner";box.prepend(info);}
+  info.textContent=(group.day && group.day!==today()?group.day+" 的复习 · ":"")+"本组第 "+(group.pos+1)+" / "+group.ids.length+" 题，后面还有 "+(group.ids.length-group.pos-1)+" 题";
   if(button) button.textContent=group.pos+1===group.ids.length?"完成本组":"下一道复习题";
 }
 function advanceReviewQueue(q){
@@ -179,5 +191,5 @@ function renderChoiceAttempts(){
     const bucket=counts[Number(repeat)]; bucket[0]+=Number(row.correct);bucket[1]++;previous.add(row.questionId);
   }
   document.getElementById("totalStats").insertAdjacentHTML("beforeend",counts.map(([right,n],i)=>
-    '<div class="goal-line"><span>'+["首次作答","重复作答"][i]+'（有明细）</span><b>'+right+' / '+n+' · '+(n?Math.round(100*right/n)+'%':'—')+'</b></div>').join(""));
+    '<div class="goal-line"><span class="g-name">'+["首次作答","重复作答"][i]+'（有明细）</span><span class="g-val">'+right+' / '+n+' · '+(n?Math.round(100*right/n)+'%':'—')+'</span></div>').join(""));
 }

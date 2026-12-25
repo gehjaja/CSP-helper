@@ -1,6 +1,6 @@
 const prefix = "csp-practice:" + self.registration.scope + ":";
-const cacheName = prefix + "2026-11-21.2";
-const files = ["index.html","paper.js","review.js","runner.js","sample-frame.html","python-refs.js","manifest.webmanifest","icon-192.png","icon-512.png"];
+const cacheName = prefix + "cpp14-1.2.0";
+const files = ["index.html","paper.js","review.js","cpp-tools.js","custom-bank.js","manifest.webmanifest","icon-192.png","icon-512.png"];
 const urls = files.map(file => new URL(file,self.registration.scope).href);
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(urls.map(url=>new Request(url,{cache:"reload"})))));

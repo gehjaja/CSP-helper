@@ -35,7 +35,17 @@ sealed class DesktopWindow : Form {
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "CSP-helper", "WebView2");
                 var environmentTask = CoreWebView2Environment.CreateAsync(null, userDataDir);
-                AddLuoguTab(tabs, studyTab, luoguTab, environmentTask);
+                var showProblem = AddLuoguTab(tabs, studyTab, luoguTab, environmentTask);
+                Action<string> openLink = address => {
+                    Uri uri;
+                    if (Uri.TryCreate(address, UriKind.Absolute, out uri) && IsLuoguPage(uri)
+                        && Regex.IsMatch(uri.AbsolutePath, @"^/problem/[A-Za-z0-9_]{2,48}/?$")
+                        && uri.AbsolutePath.TrimEnd('/') != "/problem/list") {
+                        showProblem(uri);
+                    } else {
+                        OpenExternal(address);
+                    }
+                };
 
                 var environment = await environmentTask;
                 if (IsDisposed) return;
@@ -51,11 +61,11 @@ sealed class DesktopWindow : Form {
                     if (Uri.TryCreate(e.Uri, UriKind.Absolute, out destination)
                         && destination.GetLeftPart(UriPartial.Authority) == localOrigin) return;
                     e.Cancel = true;
-                    if (e.IsUserInitiated) OpenExternal(e.Uri);
+                    if (e.IsUserInitiated) openLink(e.Uri);
                 };
                 core.NewWindowRequested += (s, e) => {
                     e.Handled = true;
-                    if (e.IsUserInitiated) OpenExternal(e.Uri);
+                    if (e.IsUserInitiated) openLink(e.Uri);
                 };
                 core.Navigate(home);
             }
@@ -85,7 +95,7 @@ sealed class DesktopWindow : Form {
         catch (System.ComponentModel.Win32Exception) { }
     }
 
-    static void AddLuoguTab(TabControl tabs, TabPage studyTab, TabPage page, Task<CoreWebView2Environment> environmentTask)
+    static Action<Uri> AddLuoguTab(TabControl tabs, TabPage studyTab, TabPage page, Task<CoreWebView2Environment> environmentTask)
     {
         var browser = new WebView2 { Dock = DockStyle.Fill };
         var tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
@@ -134,6 +144,14 @@ sealed class DesktopWindow : Form {
             if (IsLuoguPage(browser.Source)) OpenExternal(browser.Source.AbsoluteUri);
         };
 
+        Uri pendingProblem = null;
+        Action navigatePending = () => {
+            if (pendingProblem == null) return;
+            var destination = pendingProblem;
+            pendingProblem = null;
+            problem.Text = destination.AbsolutePath.TrimEnd('/').Substring("/problem/".Length);
+            browser.CoreWebView2.Navigate(destination.AbsoluteUri);
+        };
         bool initializing = false;
         tabs.SelectedIndexChanged += async delegate
         {
@@ -175,13 +193,19 @@ sealed class DesktopWindow : Form {
                         status.Text = "此链接无法在内置页签打开。";
                 };
                 home.Enabled = open.Enabled = true;
-                openProblem();
+                if (pendingProblem != null) navigatePending();
+                else openProblem();
             }
             catch (Exception)
             {
                 if (!status.IsDisposed) status.Text = "无法启动洛谷页签。切回备考助手后可以再试一次。";
             }
             finally { initializing = false; }
+        };
+        return destination => {
+            pendingProblem = destination;
+            tabs.SelectedTab = page;
+            if (open.Enabled) navigatePending();
         };
     }
 
