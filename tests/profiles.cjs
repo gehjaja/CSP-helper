@@ -655,12 +655,25 @@ async function importData(page,data) {
     const context = await browser.newContext({viewport:{width:390,height:844}});
     context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
     try{
-      // CSRF protection: POST without X-CSP-Judge header must be rejected with 403
+      // Security & validation checks: missing header (403), cross-site Sec-Fetch-Site (403), JSON null body (400), no full compiler path leak
       const blocked = await fetch(ojBase + '/api/judge/run', {
         method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
       });
       assert.equal(blocked.status, 403);
+      const crossSite = await fetch(ojBase + '/api/judge/run', {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSP-Judge':'1','Sec-Fetch-Site':'cross-site'},
+        body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+      });
+      assert.equal(crossSite.status, 403);
+      const badJsonObj = await fetch(ojBase + '/api/judge/run', {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSP-Judge':'1'},
+        body:'null'
+      });
+      assert.equal(badJsonObj.status, 400);
+      const stJson = await (await fetch(ojBase + '/api/judge/status')).json();
+      assert.equal(stJson.available, true);
+      assert.ok(!stJson.compiler.includes('/') && !stJson.compiler.includes('\\'), 'status should expose compiler basename only');
 
       const page = await context.newPage();
       await page.goto(ojBase); await ready(page);
@@ -673,11 +686,12 @@ async function importData(page,data) {
       await page.click('[data-run-cpp]');
       await page.waitForFunction(()=>/CE · 编译错误/.test(document.querySelector('.cpp-judge-report').textContent));
 
-      // WA (verifies expected vs actual diff and zero mobile overflow at 320px)
-      await page.fill('#studyCode', '#include <iostream>\nusing namespace std;\nint main(){ cout << 0 << "\\n"; return 0; }');
+      // WA with cerr debug output (verifies expected vs actual diff, cerr display, and zero mobile overflow at 320px)
+      await page.fill('#studyCode', '#include <iostream>\nusing namespace std;\nint main(){ cerr << "dbg=42\\n"; cout << 0 << "\\n"; return 0; }');
       await page.click('[data-run-cpp]');
       await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent));
       assert.match(await page.textContent('.cpp-judge-report'), /期望输出/);
+      assert.match(await page.textContent('.cpp-judge-report'), /dbg=42/);
       await page.setViewportSize({width:320,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'judge WA overflow at 320px');
 
@@ -686,9 +700,14 @@ async function importData(page,data) {
       await page.click('[data-run-cpp]');
       await page.waitForFunction(()=>/RE · 运行错误/.test(document.querySelector('.cpp-judge-report').textContent));
 
-      // TLE (short timeout via API + UI wait)
-      const tleRes = await page.evaluate(async () => runLocalJudge('int main(){ while(true){} }', [{in:'',out:''}], 600));
+      // TLE with large (>16KB) unread stdin (verifies no stdin pipe deadlock & clean process-group kill)
+      const tleRes = await page.evaluate(async () => runLocalJudge('int main(){ while(true){} }', [{in:'1 '.repeat(10000), out:''}], 600));
       assert.equal(tleRes.status, 'TLE');
+
+      // Large single-write stdout (>64KB) truncation marker
+      const truncRes = await page.evaluate(async () => runLocalJudge('#include <iostream>\n#include <string>\nusing namespace std;\nint main(){ string s(80000, \'A\'); cout << s; return 0; }', [{in:''}], 2000));
+      assert.equal(truncRes.status, 'OK');
+      assert.match(truncRes.results[0].stdout, /已截断至 64 KB/);
 
       // AC with Q41 reference C++14 solution
       await page.fill('#studyCode', bank.byId(41).code);
@@ -696,12 +715,16 @@ async function importData(page,data) {
       await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent));
       assert.match(await page.textContent('.cpp-judge-report'), /样例通过 2 \/ 2/);
 
-      // Custom stdin execution
+      // Custom stdin execution (OK + RE exit code display)
       await page.click('.custom-judge summary');
       await page.fill('#customJudgeInput', '3\n2 4 2');
       await page.click('[data-run-custom-cpp]');
       await page.waitForFunction(()=>/运行完成/.test(document.querySelector('.custom-judge-output').textContent));
       assert.match(await page.textContent('.custom-judge-output'), /6/);
+      await page.fill('#studyCode', 'int main(){ return 7; }');
+      await page.click('[data-run-custom-cpp]');
+      await page.waitForFunction(()=>/RE · 运行错误/.test(document.querySelector('.custom-judge-output').textContent));
+      assert.match(await page.textContent('.custom-judge-output'), /退出码 7/);
 
       // Local sample pass must NOT inflate home OJ AC KPI
       await go(page, 'home');

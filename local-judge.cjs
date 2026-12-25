@@ -15,6 +15,7 @@ const MAX_CASES = 20;
 const MAX_STDIN_BYTES = 64 * 1024;
 const MAX_STREAM_BYTES = 64 * 1024;
 const COMPILE_TIMEOUT_MS = 15000;
+const MAX_TOTAL_RUN_MS = 15000;
 const FLOAT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 const MIME = {
@@ -72,7 +73,7 @@ function detectCompiler(explicitCxx) {
       const dir = path.dirname(cand.path);
       env.PATH = dir + path.delimiter + (env.PATH || "");
     }
-    const probe = spawnSync(cand.path, ["--version"], { encoding: "utf8", timeout: 4000, env });
+    const probe = spawnSync(cand.path, ["--version"], { encoding: "utf8", timeout: 8000, env });
     if (!probe.error && probe.status === 0) {
       const firstLine = (probe.stdout || probe.stderr || "").split(/\r?\n/)[0].trim();
       return {
@@ -103,27 +104,62 @@ function normalizeOutput(text) {
     .replace(/\n+$/, "");
 }
 
+function isFloatLiteral(token) {
+  return Boolean(token) && /[.eE]/.test(token) && FLOAT_RE.test(token);
+}
+
 function matchesExpected(actual, expected) {
   const normA = normalizeOutput(actual);
   const normE = normalizeOutput(expected);
   if (normA === normE) return true;
-  const tokA = normA ? normA.split(/\s+/) : [];
-  const tokE = normE ? normE.split(/\s+/) : [];
+  const trimA = normA.trim();
+  const trimE = normE.trim();
+  const tokA = trimA ? trimA.split(/\s+/) : [];
+  const tokE = trimE ? trimE.split(/\s+/) : [];
   if (tokA.length !== tokE.length) return false;
   for (let i = 0; i < tokA.length; i++) {
     if (tokA[i] === tokE[i]) continue;
-    if (FLOAT_RE.test(tokA[i]) && FLOAT_RE.test(tokE[i])) {
+    if (isFloatLiteral(tokE[i]) && FLOAT_RE.test(tokA[i])) {
       const x = Number(tokA[i]), y = Number(tokE[i]);
-      if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= 1e-4) continue;
+      if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= 1e-4 * Math.max(1, Math.abs(y))) continue;
     }
     return false;
   }
   return true;
 }
 
+function killProcessTree(child) {
+  if (!child || !child.pid) return;
+  if (process.platform === "win32") {
+    try {
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 2000 });
+    } catch {}
+    try { child.kill("SIGKILL"); } catch {}
+    return;
+  }
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    try { child.kill("SIGKILL"); } catch {}
+  }
+}
+
+function sanitizeCompileOutput(text, tempDir, srcPath) {
+  if (!text) return "";
+  const slashTemp = tempDir.replace(/\\/g, "/");
+  const slashSrc = srcPath.replace(/\\/g, "/");
+  return String(text)
+    .replaceAll(srcPath, "main.cpp")
+    .replaceAll(slashSrc, "main.cpp")
+    .replaceAll(tempDir + path.sep, "")
+    .replaceAll(slashTemp + "/", "")
+    .trim();
+}
+
 function runProcess(cmd, args, opts) {
   return new Promise(resolve => {
     const start = Date.now();
+    let settled = false;
     let timedOut = false;
     let outLen = 0, errLen = 0;
     let outTrunc = false, errTrunc = false;
@@ -131,12 +167,21 @@ function runProcess(cmd, args, opts) {
     const child = spawn(cmd, args, {
       cwd: opts.cwd,
       env: opts.env,
+      detached: process.platform !== "win32",
+      windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"]
     });
 
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+
     const timer = setTimeout(() => {
       timedOut = true;
-      try { child.kill("SIGKILL"); } catch {}
+      killProcessTree(child);
     }, opts.timeoutMs);
 
     child.stdout.on("data", chunk => {
@@ -144,6 +189,7 @@ function runProcess(cmd, args, opts) {
         const slice = chunk.subarray(0, MAX_STREAM_BYTES - outLen);
         outChunks.push(slice);
         outLen += slice.length;
+        if (slice.length < chunk.length) outTrunc = true;
       } else {
         outTrunc = true;
       }
@@ -153,14 +199,14 @@ function runProcess(cmd, args, opts) {
         const slice = chunk.subarray(0, MAX_STREAM_BYTES - errLen);
         errChunks.push(slice);
         errLen += slice.length;
+        if (slice.length < chunk.length) errTrunc = true;
       } else {
         errTrunc = true;
       }
     });
 
     child.on("error", err => {
-      clearTimeout(timer);
-      resolve({
+      finish({
         code: -1,
         signal: null,
         timedOut: false,
@@ -171,12 +217,11 @@ function runProcess(cmd, args, opts) {
     });
 
     child.on("close", (code, signal) => {
-      clearTimeout(timer);
       let stdout = Buffer.concat(outChunks).toString("utf8");
       let stderr = Buffer.concat(errChunks).toString("utf8");
       if (outTrunc) stdout += "\n...[输出过长，已截断至 64 KB]";
       if (errTrunc) stderr += "\n...[错误输出过长，已截断至 64 KB]";
-      resolve({
+      finish({
         code,
         signal,
         timedOut,
@@ -196,6 +241,18 @@ function runProcess(cmd, args, opts) {
 }
 
 async function judgeCpp(payload, compilerInfo) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {
+      ok: false,
+      status: "CE",
+      compileMs: 0,
+      compileOutput: "请求体格式无效。",
+      passed: 0,
+      total: 0,
+      maxTimeMs: 0,
+      results: []
+    };
+  }
   if (!compilerInfo || !compilerInfo.available) {
     return {
       ok: false,
@@ -237,7 +294,8 @@ async function judgeCpp(payload, compilerInfo) {
   const timeoutMs = Math.max(500, Math.min(5000, Number(payload.timeoutMs) || 2000));
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "csp-oj-"));
   const srcPath = path.join(tempDir, "main.cpp");
-  const binPath = path.join(tempDir, process.platform === "win32" ? "main.exe" : "main");
+  const binName = process.platform === "win32" ? "main.exe" : "main";
+  const binPath = path.join(tempDir, binName);
 
   const env = Object.assign({}, process.env);
   if (path.isAbsolute(compilerInfo.compiler)) {
@@ -248,10 +306,10 @@ async function judgeCpp(payload, compilerInfo) {
     fs.writeFileSync(srcPath, code, "utf8");
     const compile = await runProcess(
       compilerInfo.compiler,
-      ["-std=c++14", "-O2", "-Wall", "-Wextra", srcPath, "-o", binPath],
+      ["-std=c++14", "-O2", "-Wall", "-Wextra", "main.cpp", "-o", binName],
       { cwd: tempDir, env, timeoutMs: COMPILE_TIMEOUT_MS }
     );
-    const compileOutput = (compile.stderr || compile.stdout || "").replaceAll(srcPath, "main.cpp").trim();
+    const compileOutput = sanitizeCompileOutput(compile.stderr || compile.stdout || "", tempDir, srcPath);
     if (compile.timedOut) {
       return {
         ok: false,
@@ -261,10 +319,11 @@ async function judgeCpp(payload, compilerInfo) {
         passed: 0,
         total: rawCases.length,
         maxTimeMs: 0,
+        timeoutMs,
         results: []
       };
     }
-    if (compile.code !== 0) {
+    if (compile.code !== 0 || !fs.existsSync(binPath)) {
       return {
         ok: false,
         status: "CE",
@@ -273,6 +332,7 @@ async function judgeCpp(payload, compilerInfo) {
         passed: 0,
         total: rawCases.length,
         maxTimeMs: 0,
+        timeoutMs,
         results: []
       };
     }
@@ -282,12 +342,27 @@ async function judgeCpp(payload, compilerInfo) {
     let maxTimeMs = 0;
     let hasExpected = false;
     let firstFail = "";
+    const runBudgetStart = Date.now();
 
     for (let i = 0; i < rawCases.length; i++) {
       const c = rawCases[i] || {};
       const stdinText = String(c.in ?? "").slice(0, MAX_STDIN_BYTES);
       const expected = typeof c.out === "string" ? c.out : null;
       if (expected !== null) hasExpected = true;
+
+      if (i > 0 && Date.now() - runBudgetStart >= MAX_TOTAL_RUN_MS) {
+        if (!firstFail) firstFail = "TLE";
+        results.push({
+          index: i,
+          status: "SKIP",
+          timeMs: 0,
+          stdout: "",
+          stderr: "累计运行时间已超过 15 秒，已跳过后续样例。",
+          expected: expected === null ? undefined : expected,
+          exitCode: -1
+        });
+        continue;
+      }
 
       const run = await runProcess(binPath, [], {
         cwd: tempDir,
@@ -329,6 +404,7 @@ async function judgeCpp(payload, compilerInfo) {
       passed,
       total: results.length,
       maxTimeMs,
+      timeoutMs,
       results
     };
   } finally {
@@ -358,11 +434,24 @@ function isAllowedOrigin(originHeader, port) {
   return o === "http://127.0.0.1:" + port || o === "http://localhost:" + port;
 }
 
+function isAllowedFetchSite(fetchSiteHeader) {
+  if (!fetchSiteHeader) return true;
+  const s = String(fetchSiteHeader).toLowerCase();
+  return s === "same-origin" || s === "none";
+}
+
 function createJudgeServer(options) {
   const opts = options || {};
   const compilerInfo = detectCompiler(opts.cxx);
   const extraFiles = opts.extraFiles || {};
   let boundPort = opts.port !== undefined ? opts.port : 41763;
+  let judgeQueue = Promise.resolve();
+
+  function enqueueJudge(payload) {
+    const task = judgeQueue.then(() => judgeCpp(payload, compilerInfo));
+    judgeQueue = task.then(() => {}, () => {});
+    return task;
+  }
 
   const server = http.createServer((req, res) => {
     const port = server.address() ? server.address().port : boundPort;
@@ -370,13 +459,21 @@ function createJudgeServer(options) {
 
     if (req.method === "GET" && reqPath === "/api/judge/status") {
       if (!isAllowedHost(req.headers.host, port)) { sendJson(res, 403, { error: "Forbidden host" }); return; }
-      sendJson(res, 200, Object.assign({ mode: "cli" }, compilerInfo));
+      sendJson(res, 200, {
+        mode: "cli",
+        available: compilerInfo.available,
+        bundled: compilerInfo.bundled,
+        compiler: compilerInfo.available ? path.basename(compilerInfo.compiler) : "",
+        version: compilerInfo.version,
+        hint: compilerInfo.hint
+      });
       return;
     }
 
     if (req.method === "POST" && reqPath === "/api/judge/run") {
       if (!isAllowedHost(req.headers.host, port) ||
           !isAllowedOrigin(req.headers.origin, port) ||
+          !isAllowedFetchSite(req.headers["sec-fetch-site"]) ||
           req.headers["x-csp-judge"] !== "1") {
         sendJson(res, 403, { error: "Forbidden origin or missing X-CSP-Judge header" });
         return;
@@ -384,7 +481,9 @@ function createJudgeServer(options) {
       const chunks = [];
       let totalBytes = 0;
       let aborted = false;
+      req.on("error", () => { aborted = true; });
       req.on("data", chunk => {
+        if (aborted) return;
         totalBytes += chunk.length;
         if (totalBytes > MAX_BODY_BYTES) {
           aborted = true;
@@ -399,8 +498,12 @@ function createJudgeServer(options) {
         let payload;
         try { payload = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
         catch { sendJson(res, 400, { error: "Invalid JSON body" }); return; }
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          sendJson(res, 400, { error: "JSON payload must be an object" });
+          return;
+        }
         try {
-          const result = await judgeCpp(payload, compilerInfo);
+          const result = await enqueueJudge(payload);
           sendJson(res, 200, result);
         } catch (err) {
           sendJson(res, 500, { ok: false, status: "RE", compileOutput: String(err.message || err), results: [] });
@@ -449,8 +552,15 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   let port = 41763, cxx = "";
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--port" && args[i + 1]) port = Number(args[++i]) || 41763;
-    else if (args[i] === "--cxx" && args[i + 1]) cxx = args[++i];
+    if (args[i] === "--port" && args[i + 1]) {
+      const raw = args[++i];
+      if (/^\d+$/.test(raw)) {
+        const parsed = Number(raw);
+        if (parsed >= 0 && parsed <= 65535) port = parsed;
+      }
+    } else if (args[i] === "--cxx" && args[i + 1]) {
+      cxx = args[++i];
+    }
   }
   const { server, compilerInfo } = createJudgeServer({ port, cxx });
   server.listen(port, "127.0.0.1", () => {

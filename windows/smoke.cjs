@@ -41,6 +41,23 @@ const assert=require('node:assert/strict');
     await page.click('[data-run-cpp]');
     await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent),null,{timeout:20000});
     assert.match(await page.textContent('.cpp-judge-report'),/样例通过 2 \/ 2/);
+    // Verify security checks on Launcher.cs (missing X-CSP-Judge & cross-site Sec-Fetch-Site)
+    const blockedRes=await fetch('http://127.0.0.1:41763/api/judge/run',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+    });
+    assert.equal(blockedRes.status,403);
+    const crossSiteRes=await fetch('http://127.0.0.1:41763/api/judge/run',{
+      method:'POST',headers:{'Content-Type':'application/json','X-CSP-Judge':'1','Sec-Fetch-Site':'cross-site'},
+      body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+    });
+    assert.equal(crossSiteRes.status,403);
+    // Verify large unread stdin (>16KB) into infinite loop cleanly hits TLE without pipe deadlock
+    const tleRes=await page.evaluate(async()=>runLocalJudge('int main(){ while(true){} }',[{in:'1 '.repeat(10000),out:''}],600));
+    assert.equal(tleRes.status,'TLE');
+    // Verify 64-bit integer off-by-1 is strictly WA (not falsely matched by float tolerance)
+    const int64Res=await page.evaluate(async()=>runLocalJudge('#include <iostream>\nint main(){ std::cout << 9007199254740992LL << "\\n"; }',[{in:'',out:'9007199254740993'}],2000));
+    assert.equal(int64Res.status,'WA');
     // Verify custom stdin execution
     await page.click('.custom-judge summary');
     await page.fill('#customJudgeInput','3\n2 4 2');
@@ -50,6 +67,6 @@ const assert=require('node:assert/strict');
     await page.click('[data-lv="ok"]');
     assert.match(await page.textContent('#refCodeBlock'),/#include/);
     await page.reload(); await page.waitForFunction(()=>activeProfile && DB.done.includes(41));
-    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/custom stdin) and saved progress passed');
+    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/TLE/64-bit/custom stdin) and saved progress passed');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

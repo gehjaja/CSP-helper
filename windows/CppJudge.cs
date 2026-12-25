@@ -14,10 +14,14 @@ static class CppJudge {
     const int MaxStdinChars = 65536;
     const int MaxStreamBytes = 65536;
     const int CompileTimeoutMs = 15000;
+    const int MaxTotalRunMs = 15000;
+    const int ProbeTimeoutMs = 8000;
     static readonly Regex FloatRe = new Regex(@"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$", RegexOptions.Compiled);
     static readonly Regex WhitespaceRe = new Regex(@"\s+", RegexOptions.Compiled);
     static readonly object CacheLock = new object();
+    static readonly object JudgeLock = new object();
     static CompilerInfo CachedCompiler;
+    static DateTime LastFailedProbeUtc = DateTime.MinValue;
 
     sealed class CompilerInfo {
         public bool Available;
@@ -41,11 +45,19 @@ static class CppJudge {
         return ser;
     }
 
+    public static void Warmup() {
+        try { GetCompiler(); } catch (Exception) { }
+    }
+
     static CompilerInfo GetCompiler() {
         lock (CacheLock) {
-            if (CachedCompiler != null) return CachedCompiler;
-            CachedCompiler = DetectCompiler();
-            return CachedCompiler;
+            if (CachedCompiler != null && (CachedCompiler.Available || (DateTime.UtcNow - LastFailedProbeUtc).TotalSeconds < 10)) {
+                return CachedCompiler;
+            }
+            CompilerInfo detected = DetectCompiler();
+            CachedCompiler = detected;
+            if (!detected.Available) LastFailedProbeUtc = DateTime.UtcNow;
+            return detected;
         }
     }
 
@@ -86,7 +98,7 @@ static class CppJudge {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var cand in candidates) {
             if (!seen.Add(cand.Key)) continue;
-            ProcResult probe = RunProcess(cand.Key, "--version", Path.GetDirectoryName(cand.Key), null, 4000, Path.GetDirectoryName(cand.Key));
+            ProcResult probe = RunProcess(cand.Key, "--version", Path.GetDirectoryName(cand.Key), null, ProbeTimeoutMs, Path.GetDirectoryName(cand.Key));
             if (!probe.TimedOut && probe.ExitCode == 0) {
                 string raw = string.IsNullOrEmpty(probe.Stdout) ? probe.Stderr : probe.Stdout;
                 string first = "";
@@ -133,7 +145,7 @@ static class CppJudge {
         } catch (Exception) {
             return ser.Serialize(MakeError("CE", "请求 JSON 格式无效。"));
         }
-        if (payload == null) return ser.Serialize(MakeError("CE", "请求体为空。"));
+        if (payload == null) return ser.Serialize(MakeError("CE", "请求体为空或格式无效。"));
 
         CompilerInfo compiler = GetCompiler();
         if (!compiler.Available) return ser.Serialize(MakeError("NO_COMPILER", compiler.Hint));
@@ -163,95 +175,128 @@ static class CppJudge {
             }
         }
 
-        string tempDir = Path.Combine(Path.GetTempPath(), "csp-oj-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
-        string srcPath = Path.Combine(tempDir, "main.cpp");
-        string binPath = Path.Combine(tempDir, "main.exe");
-        string binDir = Path.GetDirectoryName(compiler.Path);
+        lock (JudgeLock) {
+            string tempDir = Path.Combine(Path.GetTempPath(), "csp-oj-" + Guid.NewGuid().ToString("N"));
+            bool createdDir = false;
+            try {
+                Directory.CreateDirectory(tempDir);
+                createdDir = true;
+                string srcPath = Path.Combine(tempDir, "main.cpp");
+                string binPath = Path.Combine(tempDir, "main.exe");
+                string binDir = Path.GetDirectoryName(compiler.Path);
 
-        try {
-            File.WriteAllText(srcPath, code, new UTF8Encoding(false));
-            string compileArgs = "-std=c++14 -O2 -Wall -Wextra \"" + srcPath + "\" -o \"" + binPath + "\"";
-            ProcResult compile = RunProcess(compiler.Path, compileArgs, tempDir, null, CompileTimeoutMs, binDir);
-            string compileOut = (string.IsNullOrEmpty(compile.Stderr) ? compile.Stdout : compile.Stderr) ?? "";
-            compileOut = compileOut.Replace(srcPath, "main.cpp").Trim();
+                File.WriteAllText(srcPath, code, new UTF8Encoding(false));
+                string compileArgs = "-std=c++14 -O2 -Wall -Wextra main.cpp -o main.exe";
+                ProcResult compile = RunProcess(compiler.Path, compileArgs, tempDir, null, CompileTimeoutMs, binDir);
+                string compileOut = (string.IsNullOrEmpty(compile.Stderr) ? compile.Stdout : compile.Stderr) ?? "";
+                compileOut = SanitizeCompileOutput(compileOut, tempDir, srcPath);
 
-            if (compile.TimedOut) {
-                var res = MakeError("CE", "编译超时（超过 15 秒）。\n" + compileOut);
-                res["compileMs"] = compile.TimeMs;
-                res["total"] = caseCount;
-                return ser.Serialize(res);
-            }
-            if (compile.ExitCode != 0 || !File.Exists(binPath)) {
-                var res = MakeError("CE", string.IsNullOrEmpty(compileOut) ? ("编译失败（退出码 " + compile.ExitCode + "）") : compileOut);
-                res["compileMs"] = compile.TimeMs;
-                res["total"] = caseCount;
-                return ser.Serialize(res);
-            }
-
-            var results = new List<Dictionary<string, object>>();
-            int passed = 0;
-            int maxTimeMs = 0;
-            bool hasExpected = false;
-            string firstFail = "";
-
-            for (int i = 0; i < caseCount; i++) {
-                var item = rawCases[i] as Dictionary<string, object>;
-                string stdinText = "";
-                string expected = null;
-                if (item != null) {
-                    object inObj;
-                    if (item.TryGetValue("in", out inObj) && inObj != null) {
-                        stdinText = Convert.ToString(inObj, CultureInfo.InvariantCulture) ?? "";
-                        if (stdinText.Length > MaxStdinChars) stdinText = stdinText.Substring(0, MaxStdinChars);
-                    }
-                    object outObj;
-                    if (item.TryGetValue("out", out outObj) && outObj is string) {
-                        expected = (string)outObj;
-                        hasExpected = true;
-                    }
+                if (compile.TimedOut) {
+                    var res = MakeError("CE", "编译超时（超过 15 秒）。\n" + compileOut);
+                    res["compileMs"] = compile.TimeMs;
+                    res["total"] = caseCount;
+                    res["timeoutMs"] = timeoutMs;
+                    return ser.Serialize(res);
+                }
+                if (compile.ExitCode != 0 || !File.Exists(binPath)) {
+                    var res = MakeError("CE", string.IsNullOrEmpty(compileOut) ? ("编译失败（退出码 " + compile.ExitCode + "）") : compileOut);
+                    res["compileMs"] = compile.TimeMs;
+                    res["total"] = caseCount;
+                    res["timeoutMs"] = timeoutMs;
+                    return ser.Serialize(res);
                 }
 
-                string inputToFeed = (stdinText.Length > 0 && !stdinText.EndsWith("\n", StringComparison.Ordinal))
-                    ? (stdinText + "\n")
-                    : stdinText;
+                var results = new List<Dictionary<string, object>>();
+                int passed = 0;
+                int maxTimeMs = 0;
+                bool hasExpected = false;
+                string firstFail = "";
+                var runBudgetSw = Stopwatch.StartNew();
 
-                ProcResult run = RunProcess(binPath, "", tempDir, inputToFeed, timeoutMs, binDir);
-                if (run.TimeMs > maxTimeMs) maxTimeMs = run.TimeMs;
+                for (int i = 0; i < caseCount; i++) {
+                    var item = rawCases[i] as Dictionary<string, object>;
+                    string stdinText = "";
+                    string expected = null;
+                    if (item != null) {
+                        object inObj;
+                        if (item.TryGetValue("in", out inObj) && inObj != null) {
+                            stdinText = Convert.ToString(inObj, CultureInfo.InvariantCulture) ?? "";
+                            if (stdinText.Length > MaxStdinChars) stdinText = stdinText.Substring(0, MaxStdinChars);
+                        }
+                        object outObj;
+                        if (item.TryGetValue("out", out outObj) && outObj is string) {
+                            expected = (string)outObj;
+                            hasExpected = true;
+                        }
+                    }
 
-                string st = "OK";
-                if (run.TimedOut) st = "TLE";
-                else if (run.ExitCode != 0) st = "RE";
-                else if (expected != null) st = MatchesExpected(run.Stdout, expected) ? "AC" : "WA";
+                    if (i > 0 && runBudgetSw.ElapsedMilliseconds >= MaxTotalRunMs) {
+                        if (string.IsNullOrEmpty(firstFail)) firstFail = "TLE";
+                        var skippedRow = new Dictionary<string, object>();
+                        skippedRow["index"] = i;
+                        skippedRow["status"] = "SKIP";
+                        skippedRow["timeMs"] = 0;
+                        skippedRow["stdout"] = "";
+                        skippedRow["stderr"] = "累计运行时间已超过 15 秒，已跳过后续样例。";
+                        if (expected != null) skippedRow["expected"] = expected;
+                        skippedRow["exitCode"] = -1;
+                        results.Add(skippedRow);
+                        continue;
+                    }
 
-                if (st == "AC" || st == "OK") passed++;
-                else if (string.IsNullOrEmpty(firstFail)) firstFail = st;
+                    string inputToFeed = (stdinText.Length > 0 && !stdinText.EndsWith("\n", StringComparison.Ordinal))
+                        ? (stdinText + "\n")
+                        : stdinText;
 
-                var row = new Dictionary<string, object>();
-                row["index"] = i;
-                row["status"] = st;
-                row["timeMs"] = run.TimeMs;
-                row["stdout"] = run.Stdout;
-                row["stderr"] = run.Stderr;
-                if (expected != null) row["expected"] = expected;
-                row["exitCode"] = run.ExitCode;
-                results.Add(row);
+                    ProcResult run = RunProcess(binPath, "", tempDir, inputToFeed, timeoutMs, binDir);
+                    if (run.TimeMs > maxTimeMs) maxTimeMs = run.TimeMs;
+
+                    string st = "OK";
+                    if (run.TimedOut) st = "TLE";
+                    else if (run.ExitCode != 0) st = "RE";
+                    else if (expected != null) st = MatchesExpected(run.Stdout, expected) ? "AC" : "WA";
+
+                    if (st == "AC" || st == "OK") passed++;
+                    else if (string.IsNullOrEmpty(firstFail)) firstFail = st;
+
+                    var row = new Dictionary<string, object>();
+                    row["index"] = i;
+                    row["status"] = st;
+                    row["timeMs"] = run.TimeMs;
+                    row["stdout"] = run.Stdout;
+                    row["stderr"] = run.Stderr;
+                    if (expected != null) row["expected"] = expected;
+                    row["exitCode"] = run.ExitCode;
+                    results.Add(row);
+                }
+
+                string overall = !string.IsNullOrEmpty(firstFail) ? firstFail : (hasExpected ? "AC" : "OK");
+                var finalRes = new Dictionary<string, object>();
+                finalRes["ok"] = string.IsNullOrEmpty(firstFail);
+                finalRes["status"] = overall;
+                finalRes["compileMs"] = compile.TimeMs;
+                finalRes["compileOutput"] = compileOut;
+                finalRes["passed"] = passed;
+                finalRes["total"] = results.Count;
+                finalRes["maxTimeMs"] = maxTimeMs;
+                finalRes["timeoutMs"] = timeoutMs;
+                finalRes["results"] = results;
+                return ser.Serialize(finalRes);
+            } catch (Exception ex) {
+                return ser.Serialize(MakeError("RE", "本地评测运行异常：" + ex.Message));
+            } finally {
+                if (createdDir) CleanupDir(tempDir);
             }
-
-            string overall = !string.IsNullOrEmpty(firstFail) ? firstFail : (hasExpected ? "AC" : "OK");
-            var finalRes = new Dictionary<string, object>();
-            finalRes["ok"] = string.IsNullOrEmpty(firstFail);
-            finalRes["status"] = overall;
-            finalRes["compileMs"] = compile.TimeMs;
-            finalRes["compileOutput"] = compileOut;
-            finalRes["passed"] = passed;
-            finalRes["total"] = results.Count;
-            finalRes["maxTimeMs"] = maxTimeMs;
-            finalRes["results"] = results;
-            return ser.Serialize(finalRes);
-        } finally {
-            CleanupDir(tempDir);
         }
+    }
+
+    static string SanitizeCompileOutput(string text, string tempDir, string srcPath) {
+        if (string.IsNullOrEmpty(text)) return "";
+        string res = text.Replace(srcPath, "main.cpp")
+                         .Replace(srcPath.Replace('\\', '/'), "main.cpp")
+                         .Replace(tempDir + "\\", "")
+                         .Replace(tempDir.Replace('\\', '/') + "/", "");
+        return res.Trim();
     }
 
     static Dictionary<string, object> MakeError(string status, string message) {
@@ -277,6 +322,11 @@ static class CppJudge {
         return string.Join("\n", lines).TrimEnd('\n');
     }
 
+    static bool IsFloatLiteral(string token) {
+        if (string.IsNullOrEmpty(token)) return false;
+        return (token.IndexOf('.') >= 0 || token.IndexOf('e') >= 0 || token.IndexOf('E') >= 0) && FloatRe.IsMatch(token);
+    }
+
     static bool MatchesExpected(string actual, string expected) {
         string normA = NormalizeOutput(actual);
         string normE = NormalizeOutput(expected);
@@ -288,13 +338,13 @@ static class CppJudge {
         if (tokA.Length != tokE.Length) return false;
         for (int i = 0; i < tokA.Length; i++) {
             if (tokA[i] == tokE[i]) continue;
-            if (FloatRe.IsMatch(tokA[i]) && FloatRe.IsMatch(tokE[i])) {
+            if (IsFloatLiteral(tokE[i]) && FloatRe.IsMatch(tokA[i])) {
                 double x, y;
                 if (double.TryParse(tokA[i], NumberStyles.Float, CultureInfo.InvariantCulture, out x) &&
                     double.TryParse(tokE[i], NumberStyles.Float, CultureInfo.InvariantCulture, out y) &&
                     !double.IsNaN(x) && !double.IsInfinity(x) &&
                     !double.IsNaN(y) && !double.IsInfinity(y) &&
-                    Math.Abs(x - y) <= 1e-4) {
+                    Math.Abs(x - y) <= 1e-4 * Math.Max(1.0, Math.Abs(y))) {
                     continue;
                 }
             }
@@ -319,8 +369,29 @@ static class CppJudge {
                     truncated = true;
                 }
             }
-        } catch (IOException) { }
+        } catch (Exception) { }
         return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    static void KillProcessTree(Process proc) {
+        int pid = -1;
+        try { pid = proc.Id; } catch (Exception) { }
+        if (pid > 0) {
+            try {
+                var tkPsi = new ProcessStartInfo {
+                    FileName = "taskkill.exe",
+                    Arguments = "/PID " + pid + " /T /F",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (var tk = Process.Start(tkPsi)) {
+                    if (tk != null) tk.WaitForExit(2000);
+                }
+            } catch (Exception) { }
+        }
+        try { if (!proc.HasExited) proc.Kill(); } catch (Exception) { }
     }
 
     static ProcResult RunProcess(string fileName, string arguments, string workDir, string stdinText, int timeoutMs, string prependPath) {
@@ -346,31 +417,40 @@ static class CppJudge {
                 bool outTrunc = false, errTrunc = false;
                 var tOut = new Thread(() => { outStr = ReadCapped(proc.StandardOutput.BaseStream, out outTrunc); });
                 var tErr = new Thread(() => { errStr = ReadCapped(proc.StandardError.BaseStream, out errTrunc); });
-                tOut.IsBackground = true; tErr.IsBackground = true;
-                tOut.Start(); tErr.Start();
-
-                try {
-                    if (!string.IsNullOrEmpty(stdinText)) {
-                        byte[] inBytes = Encoding.UTF8.GetBytes(stdinText);
-                        proc.StandardInput.BaseStream.Write(inBytes, 0, inBytes.Length);
+                var tIn = new Thread(() => {
+                    try {
+                        if (!string.IsNullOrEmpty(stdinText)) {
+                            byte[] inBytes = Encoding.UTF8.GetBytes(stdinText);
+                            proc.StandardInput.BaseStream.Write(inBytes, 0, inBytes.Length);
+                            proc.StandardInput.BaseStream.Flush();
+                        }
+                    } catch (Exception) { }
+                    finally {
+                        try { proc.StandardInput.Close(); } catch (Exception) { }
                     }
-                    proc.StandardInput.Close();
-                } catch (IOException) { }
+                });
+                tOut.IsBackground = true; tErr.IsBackground = true; tIn.IsBackground = true;
+                tOut.Start(); tErr.Start(); tIn.Start();
 
                 bool exited = proc.WaitForExit(timeoutMs);
                 bool timedOut = !exited;
                 if (timedOut) {
-                    try { proc.Kill(); } catch (Exception) { }
-                    proc.WaitForExit(1000);
+                    KillProcessTree(proc);
+                    try { proc.WaitForExit(1000); } catch (Exception) { }
                 }
+                tIn.Join(500);
                 tOut.Join(1000);
                 tErr.Join(1000);
                 sw.Stop();
 
                 if (outTrunc) outStr += "\n...[输出过长，已截断至 64 KB]";
                 if (errTrunc) errStr += "\n...[错误输出过长，已截断至 64 KB]";
+                int exitCode = -1;
+                if (!timedOut) {
+                    try { exitCode = proc.ExitCode; } catch (Exception) { }
+                }
                 return new ProcResult {
-                    ExitCode = timedOut ? -1 : proc.ExitCode,
+                    ExitCode = exitCode,
                     TimedOut = timedOut,
                     TimeMs = (int)sw.ElapsedMilliseconds,
                     Stdout = outStr,

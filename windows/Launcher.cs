@@ -31,6 +31,7 @@ class Launcher {
                 catch (SocketException) { }
             });
             thread.IsBackground = true; thread.Start();
+            ThreadPool.QueueUserWorkItem(_ => CppJudge.Warmup());
             Application.Run(new DesktopWindow(Home, Array.IndexOf(args, "--test") >= 0));
             listener.Stop();
         }
@@ -41,10 +42,14 @@ class Launcher {
             client.ReceiveTimeout=8000; client.SendTimeout=45000;
             var stream=client.GetStream();
             var header=new List<byte>();
+            bool headerComplete=false;
             while (header.Count < 16384) {
                 int b=stream.ReadByte(); if (b<0) return; header.Add((byte)b);
                 int n=header.Count;
-                if(n>=4 && header[n-4]==13 && header[n-3]==10 && header[n-2]==13 && b==10) break;
+                if(n>=4 && header[n-4]==13 && header[n-3]==10 && header[n-2]==13 && b==10) { headerComplete=true; break; }
+            }
+            if(!headerComplete) {
+                Write(stream,"HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); return;
             }
             string[] lines=Encoding.ASCII.GetString(header.ToArray()).Split(new[]{"\r\n"},StringSplitOptions.None);
             string[] req=lines[0].Split(' ');
@@ -66,14 +71,23 @@ class Launcher {
                 return;
             }
             if(method=="POST" && reqPath=="/api/judge/run") {
-                string judgeHdr, originHdr;
+                string judgeHdr, originHdr, fetchSiteHdr;
                 bool okHdr = headers.TryGetValue("X-CSP-Judge",out judgeHdr) && judgeHdr=="1";
                 bool okOrigin = !headers.TryGetValue("Origin",out originHdr) || originHdr.Equals("http://127.0.0.1:41763",StringComparison.OrdinalIgnoreCase);
-                if(!okHdr || !okOrigin) {
+                bool okFetchSite = !headers.TryGetValue("Sec-Fetch-Site",out fetchSiteHdr) ||
+                    fetchSiteHdr.Equals("same-origin",StringComparison.OrdinalIgnoreCase) ||
+                    fetchSiteHdr.Equals("none",StringComparison.OrdinalIgnoreCase);
+                if(!okHdr || !okOrigin || !okFetchSite) {
                     Write(stream,"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); return;
                 }
+                if(headers.ContainsKey("Transfer-Encoding")) {
+                    Write(stream,"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); return;
+                }
                 string lenHdr; int contentLen=0;
-                if(!headers.TryGetValue("Content-Length",out lenHdr) || !int.TryParse(lenHdr,out contentLen) || contentLen<0 || contentLen>262144) {
+                if(!headers.TryGetValue("Content-Length",out lenHdr) || !int.TryParse(lenHdr,out contentLen) || contentLen<0) {
+                    Write(stream,"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); return;
+                }
+                if(contentLen>262144) {
                     Write(stream,"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); return;
                 }
                 byte[] bodyBytes=new byte[contentLen];
@@ -105,7 +119,7 @@ class Launcher {
                 Write(stream,"HTTP/1.1 200 OK\r\nContent-Type: "+type+"\r\nCache-Control: no-store\r\nContent-Length: "+data.Length+"\r\nConnection: close\r\n\r\n");
                 data.CopyTo(stream);
             }
-        } catch(IOException) { } catch(SocketException) { }
+        } catch(IOException) { } catch(SocketException) { } catch(Exception) { }
     }
     static void Write(Stream stream,string text){byte[] bytes=Encoding.ASCII.GetBytes(text);stream.Write(bytes,0,bytes.Length);}
     static void WriteJson(Stream stream,string status,string json){
