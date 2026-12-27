@@ -86,7 +86,9 @@ async function checkShutdown(base, shutdown) {
     else await new Promise(resolve=>setTimeout(resolve,50));
   }
   assert.ok(dir,'test program did not start');
+  const start = Date.now();
   await shutdown();
+  assert.ok(Date.now()-start < 3800,'server waited for natural completion instead of cancelling');
   assert.equal((await pending).status,'SYSTEM_ERROR');
   assert.equal(fs.existsSync(dir),false,'server left a temporary build directory');
   console.log('CLI shutdown interrupted the active sample and removed its temporary files.');

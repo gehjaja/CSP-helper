@@ -654,6 +654,43 @@ async function importData(page,data) {
     }
     await context.close();
   });
+  await check('custom reclassification preserves the current and suspended self-assessment',async()=>{
+    const {page,context}=await setup();
+    try{
+      const id='up_revision';
+      const pack=cat=>JSON.stringify({id,title:'自评练习',desc:'输出 1',cat,samples:[{in:'0',out:'1'}]});
+      await go(page,'custom');
+      await page.fill('#customJsonPaste',pack('考点甲'));
+      await page.click('#btnImportPastePack');
+      await open(page,id);
+      await page.click('[data-lv="ok"]');
+      await page.getByRole('button',{name:/编辑此题/}).click();
+      await page.fill('#cfProgCat','考点乙');
+      await page.click('#customSubmitBtn');
+      await page.click('.navbar [data-view="practice"]');
+      await page.getByLabel('修改本次自评').selectOption('mid');
+      let state=await read(page);
+      assert.equal(state.db.history.length,1);
+      assert.equal(state.db.history[0].answer,'mid');
+      assert.deepEqual(state.db.qstat[id],{a:1,c:0});
+      assert.deepEqual(state.progress.practice.catTally['考点乙'],{ok:0,mid:1,no:0});
+      // Suspend a category practice, change its question via a merge and then reload.
+      await page.click('#catChips [data-cat="考点乙"]');
+      await page.click('[data-lv="no"]');
+      await open(page,41);
+      await go(page,'custom');
+      await page.fill('#customJsonPaste',pack('考点丙'));
+      await page.click('#btnImportPastePack');
+      await page.reload();await ready(page);
+      await go(page,'home');await page.click('#startPractice');
+      await page.getByLabel('修改本次自评').selectOption('ok');
+      state=await read(page);
+      assert.deepEqual(state.db.history.map(row=>row.answer),['mid','ok']);
+      assert.deepEqual(state.db.qstat[id],{a:2,c:1});
+      assert.deepEqual(state.progress.practice.catTally['考点丙'],{ok:1,mid:0,no:0});
+      assert.deepEqual(await page.evaluate(()=>[DB.daily[today()].answered,DB.daily[today()].correct]),[2,1]);
+    }finally{await context.close();}
+  });
   await check('offline C++14 local judge compiles and runs AC, WA, CE, RE, TLE, custom stdin and enforces CSRF header',async()=>{
     const { createJudgeServer } = require(path.join(root, 'local-judge.cjs'));
     const { server: ojServer, compilerInfo } = createJudgeServer({ port: 0 });

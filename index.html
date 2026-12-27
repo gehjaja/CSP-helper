@@ -4738,9 +4738,10 @@ function normalizeProgress(value){
       return {ids:ids,cat:cat,idx:g.idx,chosen:g.chosen,revealed:g.revealed,right:g.right};
     }
     if(["","ok","mid","no"].indexOf(g.level) === -1 || (g.idx === ids.length && g.level)) return null;
-    var tally = {}, sum = 0;
-    for(var c of pCats.slice(1)){
-      var row = g.catTally && g.catTally[c];
+    // Keep historical counts even if a custom category was renamed or retired.
+    var tally = Object.create(null), sum = 0;
+    for(var c of Object.keys(g.catTally || {})){
+      var row = g.catTally[c];
       if(!row) continue;
       if([row.ok,row.mid,row.no].some(function(n){ return !Number.isSafeInteger(n) || n < 0; })) return null;
       tally[c] = {ok:row.ok,mid:row.mid,no:row.no}; sum += row.ok + row.mid + row.no;
@@ -5687,16 +5688,41 @@ function renderPractice(){
   saveDB();
 }
 
+function categoryCounts(group, cat){
+  if(!Object.prototype.hasOwnProperty.call(group.catTally,cat)){
+    group.catTally = {...group.catTally, [cat]:{ok:0,mid:0,no:0}};
+  }
+  return group.catTally[cat];
+}
+function moveCurrentAssessment(group, question, newCat){
+  if(!group || !group.level || question.cat === newCat) return;
+  const id = group.ids ? group.ids[group.idx] : group.list[group.idx]?.id;
+  if(id !== question.id) return;
+  const from = group.catTally[question.cat];
+  if(!(from?.[group.level] > 0)) return;
+  from[group.level]--;
+  categoryCounts(group,newCat)[group.level]++;
+  if(!from.ok && !from.mid && !from.no) delete group.catTally[question.cat];
+}
 function correctAssessment(level){
   if(!canEdit() || !["ok","mid","no"].includes(level)) return;
   const q=practice.list[practice.idx];
+  if(!q) return;
   const row=DB.history.find(r=>r.id===practice.eventId && r.questionId===q.id);
   if(!row || row.answer!==practice.level || level===row.answer) return;
+  const tally=practice.catTally[q.cat], stats=DB.qstat[q.id], day=DB.daily[dkey(new Date(row.at))];
   const change=Number(level==="ok")-Number(row.correct);
-  dayRecord(dkey(new Date(row.at))).correct+=change;
-  DB.qstat[q.id].c+=change;
-  practice.catTally[q.cat][row.answer]--;
-  practice.catTally[q.cat][level]++;
+  if(!(tally?.[row.answer]>0) || !stats || !day ||
+     stats.c+change<0 || stats.c+change>stats.a || day.correct+change<0 || day.correct+change>day.answered){
+    const select=document.getElementById("reviseAssess");
+    if(select) select.value=practice.level;
+    toast("本次自评的统计记录不完整，原记录已保留。");
+    return;
+  }
+  day.correct+=change;
+  stats.c+=change;
+  tally[row.answer]--;
+  tally[level]++;
   row.answer=practice.level=level;
   row.correct=level==="ok";
   if(DB.history.findLast(r=>r.questionId===q.id)===row) updateQuestionStatus(q.id,row.correct);
@@ -5751,8 +5777,7 @@ function assess(level){
   practice.sessionStart = Date.now();
 
   // 会话内按类别统计
-  if(!practice.catTally[q.cat]) practice.catTally[q.cat] = {ok:0, mid:0, no:0};
-  practice.catTally[q.cat][level]++;
+  categoryCounts(practice,q.cat)[level]++;
 
   // 记录已自评
   if(DB.done.indexOf(q.id) === -1) DB.done.push(q.id);

@@ -450,6 +450,10 @@ function upsertCustomQuestion(item){
     choice.revealed = false;
     choice.chosen = -1;
   }
+  if(!multiple && old.cat !== item.cat){
+    moveCurrentAssessment(practice, old, item.cat);
+    moveCurrentAssessment(DB.normalPractice, old, item.cat);
+  }
   Object.assign(old, item);
   return true;
 }

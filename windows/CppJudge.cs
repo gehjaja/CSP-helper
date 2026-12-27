@@ -222,6 +222,7 @@ static class CppJudge {
                 File.WriteAllText(srcPath, code, new UTF8Encoding(false));
                 string compileArgs = "-std=c++14 -O2 -Wall -Wextra main.cpp -o main.exe";
                 ProcResult compile = RunProcess(compiler.Path, compileArgs, tempDir, null, CompileTimeoutMs, binDir);
+                if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
                 string compileOut = (string.IsNullOrEmpty(compile.Stderr) ? compile.Stdout : compile.Stderr) ?? "";
                 compileOut = SanitizeCompileOutput(compileOut, tempDir, srcPath);
 
@@ -270,6 +271,7 @@ static class CppJudge {
                         : stdinText;
 
                     ProcResult run = RunProcess(binPath, "", tempDir, inputToFeed, timeoutMs, binDir);
+                    if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
                     if (run.TimeMs > maxTimeMs) maxTimeMs = run.TimeMs;
 
                     string st = "OK";
