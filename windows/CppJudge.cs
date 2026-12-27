@@ -11,7 +11,7 @@ using System.Web.Script.Serialization;
 
 static class CppJudge {
     const int MaxCases = 20;
-    const int MaxStdinChars = 65536;
+    const int MaxStdinBytes = 65536;
     const int MaxStreamBytes = 65536;
     const int CompileTimeoutMs = 15000;
     const int MaxTotalRunMs = 15000;
@@ -36,12 +36,14 @@ static class CppJudge {
         public bool TimedOut;
         public int TimeMs;
         public string Stdout;
+        public bool StdoutTruncated;
         public string Stderr;
     }
 
     static JavaScriptSerializer MakeSerializer() {
         var ser = new JavaScriptSerializer();
-        ser.MaxJsonLength = 2 * 1024 * 1024;
+        // Up to 20 pairs of capped output streams, including JSON escape sequences.
+        ser.MaxJsonLength = 18 * 1024 * 1024;
         return ser;
     }
 
@@ -137,22 +139,21 @@ static class CppJudge {
         return MakeSerializer().Serialize(map);
     }
 
-    public static string RunJson(string requestBody) {
+    public static string RunJson(string requestBody, out bool badRequest) {
+        badRequest = true;
         JavaScriptSerializer ser = MakeSerializer();
         Dictionary<string, object> payload;
         try {
             payload = ser.DeserializeObject(requestBody) as Dictionary<string, object>;
         } catch (Exception) {
-            return ser.Serialize(MakeError("CE", "请求 JSON 格式无效。"));
+            return ser.Serialize(new {error = "Invalid JSON body"});
         }
-        if (payload == null) return ser.Serialize(MakeError("CE", "请求体为空或格式无效。"));
-
-        CompilerInfo compiler = GetCompiler();
-        if (!compiler.Available) return ser.Serialize(MakeError("NO_COMPILER", compiler.Hint));
-
+        if (payload == null) return ser.Serialize(new {error = "JSON payload must be an object"});
+        badRequest = false;
+        Func<string, string> invalid = message => ser.Serialize(MakeError("INPUT_ERROR", message));
         object codeObj;
-        string code = (payload.TryGetValue("code", out codeObj) && codeObj is string) ? (string)codeObj : "";
-        if (string.IsNullOrEmpty(code.Trim())) return ser.Serialize(MakeError("CE", "代码为空，请先编写 C++14 代码。"));
+        string code = payload.TryGetValue("code", out codeObj) ? codeObj as string : null;
+        if (string.IsNullOrWhiteSpace(code)) return invalid("代码为空，请先编写 C++14 代码。");
 
         object casesObj;
         object[] rawCases = null;
@@ -163,17 +164,39 @@ static class CppJudge {
                 if (list != null) rawCases = list.ToArray();
             }
         }
-        if (rawCases == null || rawCases.Length == 0) return ser.Serialize(MakeError("CE", "没有可运行的测试输入。"));
-        int caseCount = Math.Min(rawCases.Length, MaxCases);
+        if (rawCases == null || rawCases.Length == 0) return invalid("没有可运行的测试输入。");
+        int caseCount = rawCases.Length;
+        if (caseCount > MaxCases) return invalid("一次最多评测 20 组样例，请在自定义调试中选择单组运行。");
+        object compareObj;
+        string compare = payload.TryGetValue("compare", out compareObj) ? compareObj as string : "auto";
+        if (compare != "auto" && compare != "tokens" && compare != "text" && compare != "abs1e-4" && compare != "abs0.1")
+            return invalid("不支持的输出比对方式。");
+        var inputs = new string[caseCount];
+        var outputs = new string[caseCount];
+        int checkedCases = 0;
+        for (int i = 0; i < caseCount; i++) {
+            var item = rawCases[i] as Dictionary<string, object>;
+            string label = "第 " + (i + 1) + " 组";
+            object value;
+            if (item == null || !item.TryGetValue("in", out value) || !(value is string))
+                return invalid(label + "输入必须为文本。");
+            inputs[i] = (string)value;
+            if (Encoding.UTF8.GetByteCount(inputs[i]) > MaxStdinBytes)
+                return invalid(label + "输入超过 64 KB（UTF-8），请缩短后重试。");
+            if (item.TryGetValue("out", out value)) {
+                if (!(value is string)) return invalid(label + "期望输出必须为文本。");
+                outputs[i] = (string)value;
+                checkedCases++;
+            }
+        }
+        if (checkedCases != 0 && checkedCases != caseCount) return invalid("请为所有样例填写期望输出，或全部留空仅运行。");
+        CompilerInfo compiler = GetCompiler();
+        if (!compiler.Available) return ser.Serialize(MakeError("NO_COMPILER", compiler.Hint));
 
         int timeoutMs = 2000;
         object timeoutObj;
-        if (payload.TryGetValue("timeoutMs", out timeoutObj) && timeoutObj != null) {
-            int parsed;
-            if (int.TryParse(Convert.ToString(timeoutObj, CultureInfo.InvariantCulture), out parsed)) {
-                timeoutMs = Math.Max(500, Math.Min(5000, parsed));
-            }
-        }
+        if (payload.TryGetValue("timeoutMs", out timeoutObj) && timeoutObj is int)
+            timeoutMs = Math.Max(500, Math.Min(5000, (int)timeoutObj));
 
         lock (JudgeLock) {
             string tempDir = Path.Combine(Path.GetTempPath(), "csp-oj-" + Guid.NewGuid().ToString("N"));
@@ -209,26 +232,12 @@ static class CppJudge {
                 var results = new List<Dictionary<string, object>>();
                 int passed = 0;
                 int maxTimeMs = 0;
-                bool hasExpected = false;
                 string firstFail = "";
                 var runBudgetSw = Stopwatch.StartNew();
 
                 for (int i = 0; i < caseCount; i++) {
-                    var item = rawCases[i] as Dictionary<string, object>;
-                    string stdinText = "";
-                    string expected = null;
-                    if (item != null) {
-                        object inObj;
-                        if (item.TryGetValue("in", out inObj) && inObj != null) {
-                            stdinText = Convert.ToString(inObj, CultureInfo.InvariantCulture) ?? "";
-                            if (stdinText.Length > MaxStdinChars) stdinText = stdinText.Substring(0, MaxStdinChars);
-                        }
-                        object outObj;
-                        if (item.TryGetValue("out", out outObj) && outObj is string) {
-                            expected = (string)outObj;
-                            hasExpected = true;
-                        }
-                    }
+                    string stdinText = inputs[i];
+                    string expected = outputs[i];
 
                     if (i > 0 && runBudgetSw.ElapsedMilliseconds >= MaxTotalRunMs) {
                         if (string.IsNullOrEmpty(firstFail)) firstFail = "TLE";
@@ -252,9 +261,14 @@ static class CppJudge {
                     if (run.TimeMs > maxTimeMs) maxTimeMs = run.TimeMs;
 
                     string st = "OK";
+                    int difference = 0;
                     if (run.TimedOut) st = "TLE";
                     else if (run.ExitCode != 0) st = "RE";
-                    else if (expected != null) st = MatchesExpected(run.Stdout, expected) ? "AC" : "WA";
+                    else if (run.StdoutTruncated) st = "OLE";
+                    else if (expected != null) {
+                        difference = FirstDifference(run.Stdout, expected, compare);
+                        st = difference == 0 ? "AC" : "WA";
+                    }
 
                     if (st == "AC" || st == "OK") passed++;
                     else if (string.IsNullOrEmpty(firstFail)) firstFail = st;
@@ -262,6 +276,7 @@ static class CppJudge {
                     var row = new Dictionary<string, object>();
                     row["index"] = i;
                     row["status"] = st;
+                    if (difference > 0) row["difference"] = difference;
                     row["timeMs"] = run.TimeMs;
                     row["stdout"] = run.Stdout;
                     row["stderr"] = run.Stderr;
@@ -270,7 +285,7 @@ static class CppJudge {
                     results.Add(row);
                 }
 
-                string overall = !string.IsNullOrEmpty(firstFail) ? firstFail : (hasExpected ? "AC" : "OK");
+                string overall = !string.IsNullOrEmpty(firstFail) ? firstFail : (checkedCases > 0 ? "AC" : "OK");
                 var finalRes = new Dictionary<string, object>();
                 finalRes["ok"] = string.IsNullOrEmpty(firstFail);
                 finalRes["status"] = overall;
@@ -283,7 +298,7 @@ static class CppJudge {
                 finalRes["results"] = results;
                 return ser.Serialize(finalRes);
             } catch (Exception ex) {
-                return ser.Serialize(MakeError("RE", "本地评测运行异常：" + ex.Message));
+                return ser.Serialize(MakeError("SYSTEM_ERROR", "本地评测运行异常：" + ex.Message));
             } finally {
                 if (createdDir) CleanupDir(tempDir);
             }
@@ -312,45 +327,41 @@ static class CppJudge {
         return map;
     }
 
-    static string NormalizeOutput(string text) {
-        if (string.IsNullOrEmpty(text)) return "";
-        string norm = text.Replace("\r\n", "\n").Replace("\r", "\n");
-        string[] lines = norm.Split('\n');
-        for (int i = 0; i < lines.Length; i++) {
-            lines[i] = lines[i].TrimEnd(' ', '\t');
+    static string[] SplitOutput(string text, bool lines) {
+        if (lines) {
+            text = text.Replace("\r\n", "\n").Replace('\r', '\n');
+            if (text.EndsWith("\n", StringComparison.Ordinal)) text = text.Substring(0, text.Length - 1);
+            return text.Split('\n');
         }
-        return string.Join("\n", lines).TrimEnd('\n');
+        text = text.Trim();
+        return text.Length == 0 ? new string[0] : WhitespaceRe.Split(text);
     }
 
-    static bool IsFloatLiteral(string token) {
-        if (string.IsNullOrEmpty(token)) return false;
-        return (token.IndexOf('.') >= 0 || token.IndexOf('e') >= 0 || token.IndexOf('E') >= 0) && FloatRe.IsMatch(token);
-    }
-
-    static bool MatchesExpected(string actual, string expected) {
-        string normA = NormalizeOutput(actual);
-        string normE = NormalizeOutput(expected);
-        if (normA == normE) return true;
-        string trimA = normA.Trim();
-        string trimE = normE.Trim();
-        string[] tokA = string.IsNullOrEmpty(trimA) ? new string[0] : WhitespaceRe.Split(trimA);
-        string[] tokE = string.IsNullOrEmpty(trimE) ? new string[0] : WhitespaceRe.Split(trimE);
-        if (tokA.Length != tokE.Length) return false;
-        for (int i = 0; i < tokA.Length; i++) {
-            if (tokA[i] == tokE[i]) continue;
-            if (IsFloatLiteral(tokE[i]) && FloatRe.IsMatch(tokA[i])) {
-                double x, y;
-                if (double.TryParse(tokA[i], NumberStyles.Float, CultureInfo.InvariantCulture, out x) &&
-                    double.TryParse(tokE[i], NumberStyles.Float, CultureInfo.InvariantCulture, out y) &&
-                    !double.IsNaN(x) && !double.IsInfinity(x) &&
-                    !double.IsNaN(y) && !double.IsInfinity(y) &&
-                    Math.Abs(x - y) <= 1e-4 * Math.Max(1.0, Math.Abs(y))) {
-                    continue;
+    // Keep modes and one-based locations in sync with local-judge.cjs and tests/judge.cjs.
+    static int FirstDifference(string actual, string expected, string compare) {
+        bool text = compare == "text";
+        string[] a = SplitOutput(actual, text);
+        string[] b = SplitOutput(expected, text);
+        for (int i = 0; i < Math.Max(a.Length, b.Length); i++) {
+            if (i >= a.Length || i >= b.Length) return i + 1;
+            if (a[i] == b[i]) continue;
+            if (text || compare == "tokens") return i + 1;
+            double x, y;
+            if (FloatRe.IsMatch(a[i]) && FloatRe.IsMatch(b[i]) &&
+                double.TryParse(a[i], NumberStyles.Float, CultureInfo.InvariantCulture, out x) &&
+                double.TryParse(b[i], NumberStyles.Float, CultureInfo.InvariantCulture, out y) &&
+                !double.IsNaN(x) && !double.IsInfinity(x) && !double.IsNaN(y) && !double.IsInfinity(y)) {
+                if (compare == "auto") {
+                    bool isFloat = b[i].IndexOf('.') >= 0 || b[i].IndexOf('e') >= 0 || b[i].IndexOf('E') >= 0;
+                    if (isFloat && Math.Abs(x - y) <= 1e-4 * Math.Max(1.0, Math.Abs(y))) continue;
+                } else {
+                    double limit = compare == "abs0.1" ? 0.1 : 1e-4;
+                    if (x >= y - limit && x <= y + limit) continue;
                 }
             }
-            return false;
+            return i + 1;
         }
-        return true;
+        return 0;
     }
 
     static string ReadCapped(Stream stream, out bool truncated) {
@@ -395,7 +406,6 @@ static class CppJudge {
     }
 
     static ProcResult RunProcess(string fileName, string arguments, string workDir, string stdinText, int timeoutMs, string prependPath) {
-        var sw = Stopwatch.StartNew();
         var psi = new ProcessStartInfo {
             FileName = fileName,
             Arguments = arguments,
@@ -413,6 +423,7 @@ static class CppJudge {
 
         try {
             using (var proc = Process.Start(psi)) {
+                var sw = Stopwatch.StartNew();
                 string outStr = "", errStr = "";
                 bool outTrunc = false, errTrunc = false;
                 var tOut = new Thread(() => { outStr = ReadCapped(proc.StandardOutput.BaseStream, out outTrunc); });
@@ -454,15 +465,15 @@ static class CppJudge {
                     TimedOut = timedOut,
                     TimeMs = (int)sw.ElapsedMilliseconds,
                     Stdout = outStr,
+                    StdoutTruncated = outTrunc,
                     Stderr = errStr
                 };
             }
         } catch (Exception ex) {
-            sw.Stop();
             return new ProcResult {
                 ExitCode = -1,
                 TimedOut = false,
-                TimeMs = (int)sw.ElapsedMilliseconds,
+                TimeMs = 0,
                 Stdout = "",
                 Stderr = ex.Message
             };

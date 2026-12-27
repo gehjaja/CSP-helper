@@ -1,6 +1,8 @@
 param([Parameter(Mandatory)][string]$OutputDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+$toolchainDir = Join-Path $OutputDir 'toolchain'
+if (Test-Path -LiteralPath $toolchainDir) { throw 'Use a fresh staging directory for each build' }
 $site = Join-Path $OutputDir 'site'
 New-Item -ItemType Directory -Force -Path $site | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -31,16 +33,16 @@ if (!(Test-Path -LiteralPath $devkitArchive) -or (Get-FileHash -LiteralPath $dev
 if ((Get-FileHash -LiteralPath $devkitArchive).Hash -ne $devkitHash) {
     throw 'w64devkit checksum mismatch'
 }
-$toolchainDir = Join-Path $OutputDir 'toolchain'
-if (Test-Path -LiteralPath $toolchainDir) { Remove-Item -LiteralPath $toolchainDir -Recurse -Force }
-$extractTmp = Join-Path ([IO.Path]::GetTempPath()) ("csp-devkit-" + [Guid]::NewGuid().ToString('N'))
+# Keep the temporary extraction on the staging volume, including builds on a second drive.
+$extractTmp = Join-Path $OutputDir ("csp-devkit-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $extractTmp | Out-Null
 try {
     $sevenZip = Get-Command '7z.exe' -ErrorAction SilentlyContinue
     if ($sevenZip) {
         & $sevenZip.Source x $devkitArchive "-o$extractTmp" -y | Out-Null
     } else {
-        & $devkitArchive -y "-o$extractTmp" | Out-Null
+        # Windows includes bsdtar, which can read the pinned 7z SFX without launching it.
+        & tar.exe -xf $devkitArchive -C $extractTmp
     }
     if ($LASTEXITCODE) { throw 'w64devkit extraction failed' }
     $extractedRoot = Join-Path $extractTmp 'w64devkit'
@@ -50,23 +52,32 @@ try {
     if (Test-Path -LiteralPath $extractTmp) { Remove-Item -LiteralPath $extractTmp -Recurse -Force }
 }
 
-# Prune unrelated heavy tools (vim, gdb, cmake, fortran, nsis, 32-bit multilib, docs) while keeping full C++14 x64
-$prunePaths = @(
-    'bin\vim.exe','bin\vimdiff.exe','bin\gdb.exe','bin\gdbserver.exe','bin\cmake.exe','bin\ctest.exe','bin\cpack.exe',
-    'bin\ninja.exe','bin\makensis.exe','bin\gfortran.exe','bin\ctags.exe','bin\ccache.exe','bin\busybox.exe','bin\sh.exe',
-    'bin\w64devkit.exe','bin\alias.exe','bin\peports.exe','bin\vc++filt.exe','bin\dcmake.exe','bin\aas-sign.exe','bin\make.exe',
-    'share\vim','share\nsis','share\man','share\info','share\doc','share\gdb','lib32','x86_64-w64-mingw32\lib32'
-)
-foreach ($rel in $prunePaths) {
-    $full = Join-Path $toolchainDir $rel
-    if (Test-Path -LiteralPath $full) { Remove-Item -LiteralPath $full -Recurse -Force }
+# The app calls the C++ driver, assembler and linker. Omit the shell, editor,
+# CMake, Fortran, C frontend and unused command aliases from the installed PATH.
+# Keep the original build recipe, license notice, sources and C++ headers.
+$toolchainRoot = (Resolve-Path -LiteralPath $toolchainDir).Path
+function Remove-StagedComponent([string]$itemPath) {
+    $target = (Resolve-Path -LiteralPath $itemPath).Path
+    if (!$target.StartsWith($toolchainRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Unexpected path outside the extracted toolchain: $target"
+    }
+    Remove-Item -LiteralPath $target -Force -Recurse
 }
-Get-ChildItem -Path $toolchainDir -Directory -Filter 'cmake*' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
-Get-ChildItem -Path (Join-Path $toolchainDir 'libexec') -File -Filter 'f951.exe' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
-Get-ChildItem -Path (Join-Path $toolchainDir 'lib\gcc') -Directory -Filter '32' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
-Get-ChildItem -Path $toolchainDir -File -Filter 'libgfortran*' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
+$binTools = @('g++.exe','as.exe','ld.exe','ar.exe','nm.exe','strip.exe','objdump.exe','dlltool.exe')
+Get-ChildItem -LiteralPath (Join-Path $toolchainDir 'bin') -File -Filter '*.exe' |
+    Where-Object { $_.Name -notin $binTools } | ForEach-Object { Remove-StagedComponent $_.FullName }
+foreach ($rel in 'w64devkit.exe','w64devkit.ini','share','lib32','x86_64-w64-mingw32\lib32') {
+    $full = Join-Path $toolchainDir $rel
+    if (Test-Path -LiteralPath $full) { Remove-StagedComponent $full }
+}
+Get-ChildItem -LiteralPath (Join-Path $toolchainDir 'libexec') -File -Recurse |
+    Where-Object { $_.Name -in 'cc1.exe','f951.exe' } | ForEach-Object { Remove-StagedComponent $_.FullName }
+Get-ChildItem -LiteralPath (Join-Path $toolchainDir 'lib\gcc') -Directory -Filter '32' -Recurse |
+    ForEach-Object { Remove-StagedComponent $_.FullName }
+Get-ChildItem -LiteralPath $toolchainDir -File -Filter 'libgfortran*' -Recurse |
+    ForEach-Object { Remove-StagedComponent $_.FullName }
 
-# Self-test bundled g++ with <bits/stdc++.h> and STL to guarantee pruning left C++14 100% intact
+# Compile and execute an STL probe with the staged compiler.
 $bundledGpp = Join-Path $toolchainDir 'bin\g++.exe'
 if (!(Test-Path -LiteralPath $bundledGpp)) { throw 'Bundled g++.exe missing' }
 $probeDir = Join-Path ([IO.Path]::GetTempPath()) ("csp-gpp-probe-" + [Guid]::NewGuid().ToString('N'))

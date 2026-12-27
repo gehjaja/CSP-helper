@@ -6,6 +6,7 @@
   "scripts": {
     "oj": "node local-judge.cjs",
     "test": "node tests/bank.cjs",
+    "test:judge": "node tests/judge.cjs",
     "test:browser": "node tests/profiles.cjs"
   },
   "devDependencies": {

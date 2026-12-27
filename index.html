@@ -586,11 +586,11 @@ h1,h2,h3{text-wrap:balance;}
   font-family:var(--mono);font-size:11.5px;padding:1px 5px;border-radius:4px;
   background:var(--card-2);border:1px solid var(--line);color:var(--text);
 }
-.judge-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--muted);}
+.judge-dot{display:inline-block;vertical-align:middle;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--muted);}
 .judge-dot.ok{background:var(--ok);}
 .judge-dot.warn{background:var(--warn);}
 .cpp-judge-report{
-  margin-top:8px;padding:11px 12px;border-radius:var(--radius-sm);
+  scroll-margin-top:96px;margin-top:8px;padding:11px 12px;border-radius:var(--radius-sm);
   border:1px solid var(--line);background:var(--card-2);
   display:flex;flex-direction:column;gap:9px;
 }
@@ -606,7 +606,13 @@ h1,h2,h3{text-wrap:balance;}
   border-color:color-mix(in srgb,var(--bad) 50%,var(--line));
   background:color-mix(in srgb,var(--bad) 7%,var(--card-2));
 }
-.cpp-judge-report[data-stale="true"]{opacity:.72;}
+.cpp-judge-report[data-state="stale"],.cpp-judge-report[data-state="running"]{font-size:13px;color:var(--muted);}
+.judge-message,.judge-difference{margin-top:6px;font-size:13px;overflow-wrap:anywhere;}
+.judge-difference{color:var(--warn);font-weight:600;}
+.judge-action{align-self:flex-start;margin-top:6px;}
+.judge-diff-grid label{min-width:0;}
+.judge-diff-grid textarea{margin-top:5px;}
+#judgeSample{font-size:13px;padding:6px 8px;}
 .judge-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
 .judge-badge,.judge-pill{
   display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;
@@ -616,7 +622,6 @@ h1,h2,h3{text-wrap:balance;}
 .judge-warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);}
 .judge-bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad);}
 .judge-meta{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
-.judge-sec-title{font-size:12px;font-weight:650;color:var(--muted);margin-bottom:4px;}
 .judge-pre{
   margin:0;padding:8px 10px;border-radius:7px;border:1px solid var(--line);
   background:var(--card);font-family:var(--mono);font-size:12px;line-height:1.5;
@@ -626,7 +631,7 @@ h1,h2,h3{text-wrap:balance;}
 .judge-case{
   padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);
 }
-.judge-case-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;}
+.judge-case-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap;}
 .judge-case-right{display:inline-flex;align-items:center;gap:8px;}
 .judge-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
 .judge-diff-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:7px;}
@@ -1065,7 +1070,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
     <div class="bar-row">
       <h1 id="barTitle">备考总览</h1>
       <nav class="release-links" aria-label="下载安装包">
-        <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.2.0/CSP-helper-Windows-v1.2-Setup.exe">Windows 安装包</a>
+        <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.3.0/CSP-helper-Windows-v1.3-Setup.exe">Windows 安装包</a>
         <a href="https://github.com/gehjaja/CSP-helper/releases/download/v1.0.0/CSP-helper-v1.0.apk">安卓 APK</a>
       </nav>
     </div>
@@ -1696,6 +1701,7 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
       <b>题库来源：</b>本站专注 <b>C++14</b> 备考，收录 <span id="programBankCount"></span> 道 CSP 编程真题练习，基础选择题为本站自编。每道编程题均提供题意摘要、可一键复制的练习样例与带语法高亮的 C++14 参考代码。<br>
       <b>怎么做题：</b>先读题并在代码区写 C++ 草稿（可一键插入常用模板、运行「C++ 常见坑点自检」、随时打开「C++ / STL 速查」）；<br>
       再诚实地自评三档——<b>会做</b> / <b>有思路但没做出来</b> / <b>完全不会</b>，对照思路与 C++14 参考代码复盘。<br>
+      <b>离线调试</b>　Windows 版内置 C++14 编译器。写完草稿点「本地编译测样例」，编译出错可跳到对应行，答案不符可点「用样例调试」。自定义输入可填写期望输出，留空就只看程序输出。只运行你信任的代码。<br>
       <b>在线评测：</b>点「复制代码并去 OJ ↗」前往曙梦 OJ 或官方模拟系统提交（Windows 离线版也可直接切到内置「洛谷评测」页签），拿到结果后手动登记 OJ 判定。<br>
       <b>基础选择题：</b>底部「选择」页里是 C++ 语法、计算机基础、CSP 常识的单选题（电脑端支持键盘 A-D / 1-4 作答、Enter 下一题），答错自动进入错题本。
     </div>
@@ -4754,6 +4760,9 @@ function captureProgress(){
 
 function restoreProgress(){
   resetCustomStudio();
+  // A restored profile may open on Home, leaving the previous hidden editors mounted.
+  document.getElementById("practiceBody").replaceChildren();
+  document.getElementById("choiceBody").replaceChildren();
   clearTimeout(draftSaveTimer);
   draftSaveTimer = null;
   draftSavePending = false;
@@ -5363,7 +5372,7 @@ function studyPanelHtml(program){
         Object.entries(OJ_VERDICTS).map(function(entry){return '<option value="'+entry[0]+'">'+entry[1]+'</option>';}).join("") + '</select></div>' +
         '<div><label for="ojReceipt">OJ 提交编号或结果链接（选填）</label><input type="text" id="ojReceipt" maxlength="1000" placeholder="例如 #123456"></div>' +
       '</div>' +
-      '<p class="about" style="margin-top:8px">坑点自检为离线静态检查，完整编译与评测请点击「复制代码并去 OJ ↗」提交；自评与自检结果都不会计入首页的 OJ 通过题数。</p>' : '') +
+      '<p class="about" style="margin-top:8px">本地调试只覆盖你运行的输入。请在 OJ 提交后登记判定，首页只统计最近一次登记为 AC 的题。</p>' : '') +
     '<label for="'+prefix+'Notes">复盘笔记</label><textarea rows="3" id="'+prefix+'Notes" placeholder="我卡在哪里？下一次先检查什么？"></textarea>' +
     '<small class="about draft-status" data-draft-status></small></div>';
 }

@@ -28,16 +28,27 @@ const assert=require('node:assert/strict');
     }
     await page.waitForFunction(()=>activeProfile && !profileBusy);
     assert.equal(await page.evaluate(()=>BANK.length),71);
+    await require('../tests/judge.cjs').checkJudge('http://127.0.0.1:41763','desktop');
     await page.evaluate(()=>openQuestion(41));
     await page.waitForSelector('[data-run-cpp]:not([hidden])',{timeout:10000});
     assert.match(await page.textContent('[data-judge-status]'),/已就绪/);
-    // Verify WA verdict first
+    // Navigate to the compiler's first error and invalidate the report on edits.
+    await page.fill('#studyCode','int main(){\n  broken_symbol;\n}');
+    await page.click('[data-run-cpp]');
+    await page.click('[data-jump-line="2"]',{timeout:20000});
+    assert.equal(await page.evaluate(()=>{const e=document.querySelector('#studyCode');return e.value.slice(e.selectionStart,e.selectionEnd).trim()}),'broken_symbol;');
+    // Verify WA with a direct path to retesting an individual case
     await page.fill('#studyCode','#include <iostream>\nusing namespace std;\nint main(){ cout << 0 << "\\n"; return 0; }');
     await page.click('[data-run-cpp]');
     await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent),null,{timeout:20000});
+    assert.match(await page.textContent('.cpp-judge-report'),/第 1 项/);
+    await page.click('[data-debug-sample="1"]');
+    assert.equal(await page.inputValue('#customJudgeExpected'),'7');
+    await page.click('.custom-judge summary');
     // Verify AC verdict with reference C++14 solution for Q41
     const sol=await page.evaluate(()=>byId(41).code);
     await page.fill('#studyCode',sol);
+    assert.match(await page.textContent('.cpp-judge-report'),/重新运行/);
     await page.click('[data-run-cpp]');
     await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent),null,{timeout:20000});
     assert.match(await page.textContent('.cpp-judge-report'),/样例通过 2 \/ 2/);
@@ -61,12 +72,17 @@ const assert=require('node:assert/strict');
     // Verify custom stdin execution
     await page.click('.custom-judge summary');
     await page.fill('#customJudgeInput','3\n2 4 2');
+    await page.fill('#customJudgeExpected','');
     await page.click('[data-run-custom-cpp]');
     await page.waitForFunction(()=>/运行完成/.test(document.querySelector('.custom-judge-output').textContent),null,{timeout:20000});
     assert.match(await page.textContent('.custom-judge-output'),/6/);
+    await page.fill('#customJudgeExpected','6');
+    assert.match(await page.textContent('.custom-judge-output'),/重新运行/);
+    await page.click('[data-run-custom-cpp]');
+    await page.waitForFunction(()=>/自定义输出符合预期/.test(document.querySelector('.custom-judge-output').textContent),null,{timeout:20000});
     await page.click('[data-lv="ok"]');
     assert.match(await page.textContent('#refCodeBlock'),/#include/);
     await page.reload(); await page.waitForFunction(()=>activeProfile && DB.done.includes(41));
-    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/TLE/64-bit/custom stdin) and saved progress passed');
+    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/CE/TLE/64-bit/custom stdin and expected output) and saved progress passed');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

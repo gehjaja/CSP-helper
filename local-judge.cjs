@@ -108,24 +108,35 @@ function isFloatLiteral(token) {
   return Boolean(token) && /[.eE]/.test(token) && FLOAT_RE.test(token);
 }
 
-function matchesExpected(actual, expected) {
-  const normA = normalizeOutput(actual);
-  const normE = normalizeOutput(expected);
-  if (normA === normE) return true;
-  const trimA = normA.trim();
-  const trimE = normE.trim();
-  const tokA = trimA ? trimA.split(/\s+/) : [];
-  const tokE = trimE ? trimE.split(/\s+/) : [];
-  if (tokA.length !== tokE.length) return false;
-  for (let i = 0; i < tokA.length; i++) {
-    if (tokA[i] === tokE[i]) continue;
-    if (isFloatLiteral(tokE[i]) && FLOAT_RE.test(tokA[i])) {
-      const x = Number(tokA[i]), y = Number(tokE[i]);
-      if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= 1e-4 * Math.max(1, Math.abs(y))) continue;
+// One-based line (text) or token number, or 0 when the outputs agree.
+// Keep the original numeric heuristic for custom questions without a specified rule.
+function firstDifference(actual, expected, compare = "auto") {
+  const text = compare === "text";
+  const split = s => text
+    ? s.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n")
+    : s.trim() ? s.trim().split(/\s+/) : [];
+  const a = split(actual), b = split(expected);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    if (text || compare === "tokens" || i >= a.length || i >= b.length) return i + 1;
+    if (FLOAT_RE.test(a[i]) && FLOAT_RE.test(b[i])) {
+      const x = Number(a[i]), y = Number(b[i]);
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        if (compare === "auto") {
+          if (isFloatLiteral(b[i]) && Math.abs(x - y) <= 1e-4 * Math.max(1, Math.abs(y))) continue;
+        } else {
+          const limit = compare === "abs0.1" ? 0.1 : 1e-4;
+          if (x >= y - limit && x <= y + limit) continue;
+        }
+      }
     }
-    return false;
+    return i + 1;
   }
-  return true;
+  return 0;
+}
+
+function matchesExpected(actual, expected, compare) {
+  return firstDifference(actual, expected, compare) === 0;
 }
 
 function killProcessTree(child) {
@@ -158,7 +169,6 @@ function sanitizeCompileOutput(text, tempDir, srcPath) {
 
 function runProcess(cmd, args, opts) {
   return new Promise(resolve => {
-    const start = Date.now();
     let settled = false;
     let timedOut = false;
     let outLen = 0, errLen = 0;
@@ -172,6 +182,8 @@ function runProcess(cmd, args, opts) {
       stdio: ["pipe", "pipe", "pipe"]
     });
 
+    // Process creation on Windows can block before the run timer even starts.
+    const start = Date.now();
     const finish = result => {
       if (settled) return;
       settled = true;
@@ -227,6 +239,7 @@ function runProcess(cmd, args, opts) {
         timedOut,
         timeMs: Date.now() - start,
         stdout,
+        stdoutTruncated: outTrunc,
         stderr
       });
     });
@@ -240,58 +253,32 @@ function runProcess(cmd, args, opts) {
   });
 }
 
+function judgeError(status, compileOutput) {
+  return {ok: false, status, compileMs: 0, compileOutput, passed: 0, total: 0, maxTimeMs: 0, results: []};
+}
+
 async function judgeCpp(payload, compilerInfo) {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return {
-      ok: false,
-      status: "CE",
-      compileMs: 0,
-      compileOutput: "请求体格式无效。",
-      passed: 0,
-      total: 0,
-      maxTimeMs: 0,
-      results: []
-    };
+  const invalid = message => judgeError("INPUT_ERROR", message);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return invalid("请求体格式无效。");
+  const {code, cases: rawCases, compare = "auto"} = payload;
+  if (typeof code !== "string" || !code.trim()) return invalid("代码为空，请先编写 C++14 代码。");
+  if (!Array.isArray(rawCases) || !rawCases.length) return invalid("没有可运行的测试输入。");
+  if (rawCases.length > MAX_CASES) return invalid("一次最多评测 20 组样例，请在自定义调试中选择单组运行。");
+  if (!["auto", "tokens", "text", "abs1e-4", "abs0.1"].includes(compare)) return invalid("不支持的输出比对方式。");
+  let checked = 0;
+  for (const [index, item] of rawCases.entries()) {
+    const label = "第 " + (index + 1) + " 组";
+    if (!item || typeof item !== "object" || Array.isArray(item) || typeof item.in !== "string")
+      return invalid(label + "输入必须为文本。");
+    if (Buffer.byteLength(item.in, "utf8") > MAX_STDIN_BYTES) return invalid(label + "输入超过 64 KB（UTF-8），请缩短后重试。");
+    if (item.out !== undefined) {
+      if (typeof item.out !== "string") return invalid(label + "期望输出必须为文本。");
+      checked++;
+    }
   }
-  if (!compilerInfo || !compilerInfo.available) {
-    return {
-      ok: false,
-      status: "NO_COMPILER",
-      compileMs: 0,
-      compileOutput: (compilerInfo && compilerInfo.hint) || "未找到可用的 C++14 编译器",
-      passed: 0,
-      total: 0,
-      maxTimeMs: 0,
-      results: []
-    };
-  }
-  const code = typeof payload.code === "string" ? payload.code : "";
-  if (!code.trim()) {
-    return {
-      ok: false,
-      status: "CE",
-      compileMs: 0,
-      compileOutput: "代码为空，请先编写 C++14 代码。",
-      passed: 0,
-      total: 0,
-      maxTimeMs: 0,
-      results: []
-    };
-  }
-  const rawCases = Array.isArray(payload.cases) ? payload.cases.slice(0, MAX_CASES) : [];
-  if (!rawCases.length) {
-    return {
-      ok: false,
-      status: "CE",
-      compileMs: 0,
-      compileOutput: "没有可运行的测试输入。",
-      passed: 0,
-      total: 0,
-      maxTimeMs: 0,
-      results: []
-    };
-  }
-  const timeoutMs = Math.max(500, Math.min(5000, Number(payload.timeoutMs) || 2000));
+  if (checked && checked !== rawCases.length) return invalid("请为所有样例填写期望输出，或全部留空仅运行。");
+  if (!compilerInfo?.available) return judgeError("NO_COMPILER", compilerInfo?.hint || "未找到可用的 C++14 编译器");
+  const timeoutMs = Number.isInteger(payload.timeoutMs) ? Math.max(500, Math.min(5000, payload.timeoutMs)) : 2000;
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "csp-oj-"));
   const srcPath = path.join(tempDir, "main.cpp");
   const binName = process.platform === "win32" ? "main.exe" : "main";
@@ -340,15 +327,11 @@ async function judgeCpp(payload, compilerInfo) {
     const results = [];
     let passed = 0;
     let maxTimeMs = 0;
-    let hasExpected = false;
     let firstFail = "";
     const runBudgetStart = Date.now();
 
     for (let i = 0; i < rawCases.length; i++) {
-      const c = rawCases[i] || {};
-      const stdinText = String(c.in ?? "").slice(0, MAX_STDIN_BYTES);
-      const expected = typeof c.out === "string" ? c.out : null;
-      if (expected !== null) hasExpected = true;
+      const {in: stdinText, out: expected} = rawCases[i];
 
       if (i > 0 && Date.now() - runBudgetStart >= MAX_TOTAL_RUN_MS) {
         if (!firstFail) firstFail = "TLE";
@@ -358,7 +341,7 @@ async function judgeCpp(payload, compilerInfo) {
           timeMs: 0,
           stdout: "",
           stderr: "累计运行时间已超过 15 秒，已跳过后续样例。",
-          expected: expected === null ? undefined : expected,
+          expected,
           exitCode: -1
         });
         continue;
@@ -372,13 +355,16 @@ async function judgeCpp(payload, compilerInfo) {
       });
       if (run.timeMs > maxTimeMs) maxTimeMs = run.timeMs;
 
-      let st = "OK";
+      let st = "OK", difference = 0;
       if (run.timedOut) {
         st = "TLE";
       } else if (run.code !== 0 || run.signal) {
         st = "RE";
-      } else if (expected !== null) {
-        st = matchesExpected(run.stdout, expected) ? "AC" : "WA";
+      } else if (run.stdoutTruncated) {
+        st = "OLE";
+      } else if (expected !== undefined) {
+        difference = firstDifference(run.stdout, expected, compare);
+        st = difference ? "WA" : "AC";
       }
 
       if (st === "AC" || st === "OK") passed++;
@@ -390,12 +376,13 @@ async function judgeCpp(payload, compilerInfo) {
         timeMs: run.timeMs,
         stdout: run.stdout,
         stderr: run.stderr,
-        expected: expected === null ? undefined : expected,
+        expected,
+        difference: difference || undefined,
         exitCode: run.code
       });
     }
 
-    const overall = firstFail || (hasExpected ? "AC" : "OK");
+    const overall = firstFail || (checked ? "AC" : "OK");
     return {
       ok: !firstFail,
       status: overall,
@@ -488,7 +475,7 @@ function createJudgeServer(options) {
         if (totalBytes > MAX_BODY_BYTES) {
           aborted = true;
           sendJson(res, 413, { error: "Request body too large" });
-          req.destroy();
+          // Keep draining the request so callers receive the 413 response.
           return;
         }
         chunks.push(chunk);
@@ -506,7 +493,7 @@ function createJudgeServer(options) {
           const result = await enqueueJudge(payload);
           sendJson(res, 200, result);
         } catch (err) {
-          sendJson(res, 500, { ok: false, status: "RE", compileOutput: String(err.message || err), results: [] });
+          sendJson(res, 500, judgeError("SYSTEM_ERROR", String(err.message || err)));
         }
       });
       return;

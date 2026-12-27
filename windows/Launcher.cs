@@ -101,7 +101,9 @@ class Launcher {
                         readTotal+=n;
                     }
                     string bodyText=Encoding.UTF8.GetString(bodyBytes);
-                    wrote=true; WriteJson(stream,"200 OK",CppJudge.RunJson(bodyText));
+                    bool badRequest;
+                    string result=CppJudge.RunJson(bodyText,out badRequest);
+                    wrote=true; WriteJson(stream,badRequest ? "400 Bad Request" : "200 OK",result);
                     return;
                 }
 
