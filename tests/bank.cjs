@@ -82,10 +82,48 @@ assert.throws(()=>context.parseCustomPack({q:'Bad ans',opts:['a','b','c','d'],an
 assert.throws(()=>context.parseCustomPack({title:'',desc:'d'}), /title/);
 console.log('Custom question bank schema, pack parser, security checks, and export round-trip passed.');
 
+const { matchesExpected, detectCompiler } = require(path.join(__dirname, '../local-judge.cjs'));
+// The executable is only probed with --version. Resolve paths before switching to the temporary build folder.
+const relativeTool = path.relative(process.cwd(),process.execPath);
+assert.equal(path.normalize(detectCompiler(relativeTool).compiler),path.normalize(process.execPath));
+assert.equal(matchesExpected('  42\r\n', '42'), true, 'leading spaces and CRLF should match');
+assert.equal(matchesExpected('\n42\n\n', '42'), true, 'leading/trailing blank lines should match');
+assert.equal(matchesExpected('1020304050607', '0001020304050607'), false, 'missing hex leading zeros must be WA');
+assert.equal(matchesExpected('9007199254740992', '9007199254740993'), false, '64-bit int off-by-1 must be WA');
+assert.equal(matchesExpected('42.00005', '42'), false, 'float against integer expected must be WA');
+assert.equal(matchesExpected('-1.2247449', '-1.2247448714'), true, 'float within 1e-4 should match');
+assert.equal(matchesExpected('-0.0000000000', '0.0000000000'), true, 'negative zero float should match');
+assert.equal(matchesExpected('50', '50.0000000000'), true, 'integer matching float expected should match');
+assert.equal(matchesExpected('1000000.05', '1000000.00'), true, 'relative float tolerance should match');
+assert.equal(matchesExpected('1.001', '1.000'), false, 'float outside tolerance must be WA');
+assert.equal(matchesExpected('2.5 7', '2.50 7', context.judgeComparison(context.byId(44))), false, 'Q44 must keep two decimal places');
+assert.equal(matchesExpected('{{ b }}two spaces!','{{ b }}two  spaces!',context.judgeComparison(context.byId(46))),false,'Q46 preserves spaces');
+assert.equal(matchesExpected('2.00015','2.000000',context.judgeComparison(context.byId(26))),false,'Q26 uses absolute tolerance');
+for (const id of [28, 32]) {
+  assert.equal(matchesExpected('50.05', '50.00', context.judgeComparison(context.byId(id))), true);
+  assert.equal(matchesExpected('50.101', '50.00', context.judgeComparison(context.byId(id))), false);
+}
+assert.equal(context.judgeComparison({id:'up_46'}),'auto','custom ids must not inherit built-in rules');
+assert.equal(context.judgeComparison(context.byId(41)),'tokens');
+let probes=0;
+context.location={protocol:'https:',hostname:'gehjaja.github.io'};
+context.fetch=()=>{ probes++; throw new Error('unexpected static-site API call'); };
+context.probeLocalJudge();
+assert.equal(probes,0,'static deployments must not request a compiler endpoint');
+console.log('Offline C++14 judge rules, edge cases and static mode passed.');
+
 const compiler = process.env.CXX;
 if(compiler){
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),'ziyong12-bank-'));
   let samples=0;
+  // Allow for a cold executable launch on Windows. The interactive judge tests
+  // its own wall-clock limits independently in the browser and desktop suites.
+  function runSample(binary, sample, name){
+    const run=spawnSync(binary,[],{input:sample.in+'\n',encoding:'utf8',timeout:15000,windowsHide:true});
+    assert.ifError(run.error);
+    assert.equal(run.status,0,'run '+name+': '+(run.signal || run.stderr));
+    return run.stdout;
+  }
   try{
     for(const [key, tpl] of tplEntries){
       const src=path.join(temp,'tpl_'+key+'.cpp'), bin=path.join(temp,'tpl_'+key+(process.platform==='win32'?'.exe':''));
@@ -98,24 +136,17 @@ if(compiler){
     fs.writeFileSync(demoSrc, demoProg.code);
     const demoCompile = spawnSync(compiler,['-std=c++14','-O2','-Wall','-Wextra',demoSrc,'-o',demoBin],{encoding:'utf8',timeout:30000});
     assert.equal(demoCompile.status,0,'compile demo custom program: '+demoCompile.stderr);
-    const demoRun = spawnSync(demoBin,[],{input:demoProg.samples[0].in+'\n',encoding:'utf8',timeout:5000});
-    assert.equal(demoRun.status,0,'run demo custom program: '+demoRun.stderr);
-    assert.equal(demoRun.stdout.trim(), demoProg.samples[0].out.trim());
+    const demoOutput = runSample(demoBin,demoProg.samples[0],'demo custom program');
+    assert.ok(matchesExpected(demoOutput,demoProg.samples[0].out,'text'),'demo output must match, including spaces');
     for(const q of context.BANK){
       const source=path.join(temp,q.id+'.cpp'), binary=path.join(temp,q.id+(process.platform==='win32'?'.exe':''));
       fs.writeFileSync(source,q.code);
       const compile=spawnSync(compiler,['-std=c++14','-O2','-Wall','-Wextra',source,'-o',binary],{encoding:'utf8',timeout:30000});
       assert.equal(compile.status,0,'compile '+q.id+': '+compile.stderr);
       for(const sample of q.samples){
-        const run=spawnSync(binary,[],{input:sample.in+'\n',encoding:'utf8',timeout:5000});
-        assert.equal(run.status,0,'run '+q.id+': '+run.stderr);
-        const actual=run.stdout.trim().split(/\s+/),expected=sample.out.trim().split(/\s+/);
-        assert.equal(actual.length,expected.length,'output token count '+q.id);
-        actual.forEach((s,i)=>{
-          if(s===expected[i])return;
-          const x=Number(s),y=Number(expected[i]);
-          assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=1e-4,'sample '+q.id+': '+s+' != '+expected[i]);
-        });
+        const actual=runSample(binary,sample,q.id);
+        assert.ok(matchesExpected(actual,sample.out,context.judgeComparison(q)),
+          'sample '+q.id+': '+JSON.stringify(actual)+' != '+JSON.stringify(sample.out));
         samples++;
       }
     }

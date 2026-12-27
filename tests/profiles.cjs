@@ -63,7 +63,7 @@ async function importData(page,data) {
     });
     const links=page.getByRole('navigation',{name:'下载安装包'}).getByRole('link');
     await page.setViewportSize({width:320,height:844});
-    for(const [i,filename] of ['v1.2.0/CSP-helper-Windows-v1.2-Setup.exe','v1.0.0/CSP-helper-v1.0.apk'].entries()){
+    for(const [i,filename] of ['v1.3.0/CSP-helper-Windows-v1.3-Setup.exe','v1.0.0/CSP-helper-v1.0.apk'].entries()){
       assert.equal(await links.nth(i).getAttribute('href'),'https://github.com/gehjaja/CSP-helper/releases/download/'+filename);
       const box=await links.nth(i).boundingBox();
       assert.ok(box && box.x>=0 && box.x+box.width<=320 && box.y<80);
@@ -613,6 +613,14 @@ async function importData(page,data) {
     const packObj=JSON.parse(packText);
     assert.equal(packObj.format,'csp-helper-pack');
     assert.equal(packObj.programs.length,1);assert.equal(packObj.choices.length,1);
+    // Updating a choice must not silently grade a previous selection against a new key.
+    const prior=(await read(page)).db.history.length;
+    await page.fill('#customJsonPaste',JSON.stringify({...packObj.choices[0],ans:0,q:'更改后的选择题'}));
+    await page.click('#btnImportPastePack');
+    await page.click('.navbar [data-view="choice"]');
+    assert.match(await page.textContent('#choiceBody'),/更改后的选择题/);
+    assert.equal(await page.locator('#choiceBody [data-opt]:enabled').count(),4);
+    assert.equal((await read(page)).db.history.length,prior);
     const profA=(await read(page)).id;
     await create(page,'题包隔离用户');
     await go(page,'custom');
@@ -645,6 +653,264 @@ async function importData(page,data) {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'custom page overflow at '+width);
     }
     await context.close();
+  });
+  await check('custom reclassification preserves the current and suspended self-assessment',async()=>{
+    const {page,context}=await setup();
+    try{
+      const id='up_revision';
+      const pack=cat=>JSON.stringify({id,title:'自评练习',desc:'输出 1',cat,samples:[{in:'0',out:'1'}]});
+      await go(page,'custom');
+      await page.fill('#customJsonPaste',pack('考点甲'));
+      await page.click('#btnImportPastePack');
+      await open(page,id);
+      await page.click('[data-lv="ok"]');
+      await page.getByRole('button',{name:/编辑此题/}).click();
+      await page.fill('#cfProgCat','考点乙');
+      await page.click('#customSubmitBtn');
+      await page.click('.navbar [data-view="practice"]');
+      await page.getByLabel('修改本次自评').selectOption('mid');
+      let state=await read(page);
+      assert.equal(state.db.history.length,1);
+      assert.equal(state.db.history[0].answer,'mid');
+      assert.deepEqual(state.db.qstat[id],{a:1,c:0});
+      assert.deepEqual(state.progress.practice.catTally['考点乙'],{ok:0,mid:1,no:0});
+      // Suspend a category practice, change its question via a merge and then reload.
+      await page.click('#catChips [data-cat="考点乙"]');
+      await page.click('[data-lv="no"]');
+      await open(page,41);
+      await go(page,'custom');
+      await page.fill('#customJsonPaste',pack('考点丙'));
+      await page.click('#btnImportPastePack');
+      await page.reload();await ready(page);
+      await go(page,'home');await page.click('#startPractice');
+      await page.getByLabel('修改本次自评').selectOption('ok');
+      state=await read(page);
+      assert.deepEqual(state.db.history.map(row=>row.answer),['mid','ok']);
+      assert.deepEqual(state.db.qstat[id],{a:2,c:1});
+      assert.deepEqual(state.progress.practice.catTally['考点丙'],{ok:1,mid:0,no:0});
+      assert.deepEqual(await page.evaluate(()=>[DB.daily[today()].answered,DB.daily[today()].correct]),[2,1]);
+    }finally{await context.close();}
+  });
+  await check('offline C++14 local judge compiles and runs AC, WA, CE, RE, TLE, custom stdin and enforces CSRF header',async()=>{
+    const { createJudgeServer } = require(path.join(root, 'local-judge.cjs'));
+    const { server: ojServer, compilerInfo } = createJudgeServer({ port: 0 });
+    assert.equal(compilerInfo.available, true, 'g++ should be available in test environment');
+    await new Promise(resolve => ojServer.listen(0, '127.0.0.1', resolve));
+    const ojBase = 'http://127.0.0.1:' + ojServer.address().port;
+    const context = await browser.newContext({viewport:{width:390,height:844}});
+    context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
+    try{
+      // Security & validation checks: missing header (403), cross-site Sec-Fetch-Site (403), JSON null body (400), no full compiler path leak
+      const blocked = await fetch(ojBase + '/api/judge/run', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+      });
+      assert.equal(blocked.status, 403);
+      const crossSite = await fetch(ojBase + '/api/judge/run', {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSP-Judge':'1','Sec-Fetch-Site':'cross-site'},
+        body:JSON.stringify({code:'int main(){}',cases:[{in:''}]})
+      });
+      assert.equal(crossSite.status, 403);
+      const badJsonObj = await fetch(ojBase + '/api/judge/run', {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSP-Judge':'1'},
+        body:'null'
+      });
+      assert.equal(badJsonObj.status, 400);
+      const stJson = await (await fetch(ojBase + '/api/judge/status')).json();
+      assert.equal(stJson.available, true);
+      assert.ok(!stJson.compiler.includes('/') && !stJson.compiler.includes('\\'), 'status should expose compiler basename only');
+
+      const page = await context.newPage();
+      await page.route('**/api/judge/status',route=>route.fulfill({status:404}),{times:1});
+      await page.goto(ojBase); await ready(page);
+      await open(page, 41);
+      await page.getByRole('button',{name:'重新检测'}).click();
+      await page.waitForSelector('[data-run-cpp]:not([hidden])');
+      assert.match(await page.textContent('[data-judge-status]'), /已就绪/);
+
+      // CE
+      await page.fill('#studyCode', 'int main(){\n  broken_symbol;\n}');
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/CE · 编译错误/.test(document.querySelector('.cpp-judge-report').textContent));
+
+      await page.click('[data-jump-line="2"]');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'studyCode');
+      assert.equal(await page.evaluate(()=>{const e=document.querySelector('#studyCode');return e.value.slice(e.selectionStart,e.selectionEnd).trim()}),'broken_symbol;');
+
+      // WA with cerr debug output (verifies expected vs actual diff, cerr display, and zero mobile overflow at 320px)
+      await page.fill('#studyCode', '#include <iostream>\nusing namespace std;\nint main(){ cerr << "dbg=42\\n"; cout << 0 << "\\n"; return 0; }');
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent));
+      assert.match(await page.textContent('.cpp-judge-report'), /期望输出/);
+      assert.match(await page.textContent('.cpp-judge-report'), /dbg=42/);
+      await page.setViewportSize({width:320,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'judge WA overflow at 320px');
+
+      assert.match(await page.textContent('.cpp-judge-report'), /第 1 项/);
+      await page.click('[data-debug-sample="1"]');
+      assert.equal(await page.inputValue('#customJudgeInput'),bank.byId(41).samples[1].in);
+      assert.equal(await page.inputValue('#customJudgeExpected'),bank.byId(41).samples[1].out);
+      await page.click('[data-run-custom-cpp]');
+      await page.waitForFunction(()=>document.querySelector('.custom-judge-output').dataset.state==='warn');
+      assert.match(await page.textContent('.custom-judge-output'),/第 1 项/);
+      await page.selectOption('#judgeSample','0');
+      assert.equal(await page.inputValue('#customJudgeInput'),bank.byId(41).samples[0].in);
+      assert.match(await page.textContent('.custom-judge-output'),/重新运行/);
+      await page.fill('#customJudgeExpected','');
+      await page.click('.custom-judge summary');
+
+      // RE
+      await page.fill('#studyCode', 'int main(){ return 3; }');
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/RE · 运行错误/.test(document.querySelector('.cpp-judge-report').textContent));
+
+      // TLE with large (>16KB) unread stdin (verifies no stdin pipe deadlock & clean process-group kill)
+      const tleRes = await page.evaluate(async () => runLocalJudge('int main(){ while(true){} }', [{in:'1 '.repeat(10000), out:''}], 600));
+      assert.equal(tleRes.status, 'TLE');
+
+      // Large single-write stdout (>64KB) truncation marker
+      const truncRes = await page.evaluate(async () => runLocalJudge('#include <iostream>\n#include <string>\nusing namespace std;\nint main(){ string s(80000, \'A\'); cout << s; return 0; }', [{in:''}], 2000));
+      assert.equal(truncRes.status, 'OLE');
+      assert.match(truncRes.results[0].stdout, /已截断至 64 KB/);
+
+      // AC with Q41 reference C++14 solution
+      await page.fill('#studyCode', bank.byId(41).code);
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent));
+      assert.match(await page.textContent('.cpp-judge-report'), /样例通过 2 \/ 2/);
+
+      // Custom stdin execution (OK + RE exit code display)
+      await page.click('.custom-judge summary');
+      await page.fill('#customJudgeInput', '3\n2 4 2');
+      await page.click('[data-run-custom-cpp]');
+      await page.waitForFunction(()=>/运行完成/.test(document.querySelector('.custom-judge-output').textContent));
+      assert.match(await page.textContent('.custom-judge-output'), /6/);
+      await page.fill('#customJudgeExpected','6');
+      assert.match(await page.textContent('.custom-judge-output'), /重新运行/);
+      assert.match(await page.textContent('.cpp-judge-report'), /AC · 样例全部通过/);
+      await page.click('[data-run-custom-cpp]');
+      await page.waitForFunction(()=>/自定义输出符合预期/.test(document.querySelector('.custom-judge-output').textContent));
+      await page.fill('#customJudgeInput','4');
+      assert.equal(await page.locator('.custom-judge-output .judge-ok').count(),0);
+      await page.fill('#studyCode', 'int main(){ return 7; }');
+      assert.equal(await page.locator('.cpp-judge-report .judge-ok').count(),0);
+      assert.match(await page.textContent('.cpp-judge-report'),/重新运行/);
+      await page.click('[data-run-custom-cpp]');
+      await page.waitForFunction(()=>/RE · 运行错误/.test(document.querySelector('.custom-judge-output').textContent));
+      assert.match(await page.textContent('.custom-judge-output'), /退出码 7/);
+
+      // A late result must never be applied to a new draft.
+      let deliver;
+      const pending = new Promise(resolve=>{deliver=resolve;});
+      await page.route('**/api/judge/run',async route=>{
+        await pending;
+        await route.fulfill({json:{ok:true,status:'AC',passed:2,total:2,results:[{index:0,status:'AC'},{index:1,status:'AC'}]}});
+      }, {times:1});
+      const request=page.waitForRequest('**/api/judge/run');
+      await page.click('[data-run-cpp]');
+      await request;
+      await page.fill('#studyCode','// newer code');
+      deliver();
+      await page.waitForFunction(()=>!document.querySelector('[data-run-cpp]').disabled);
+      assert.match(await page.textContent('.cpp-judge-report'),/重新运行/);
+      assert.equal(await page.locator('.cpp-judge-report .judge-ok').count(),0);
+      await page.route('**/api/judge/run',route=>route.fulfill({status:413}),{times:1});
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>!document.querySelector('[data-run-cpp]').disabled);
+      assert.match(await page.textContent('.cpp-judge-report'),/256 KB/);
+      assert.doesNotMatch(await page.textContent('.cpp-judge-report'),/运行错误|编译器警告/);
+
+      await page.route('**/api/judge/run',route=>route.fulfill({
+        json:{ok:true,status:'AC',passed:1,total:1,results:[{index:0,status:'AC'}]}
+      }),{times:1});
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>!document.querySelector('[data-run-cpp]').disabled);
+      assert.match(await page.textContent('.cpp-judge-report'), /没有覆盖全部/);
+
+      // Text problem with an omitted space must show the specific line, including invisible spaces.
+      await open(page,46);
+      await page.fill('#studyCode', '#include <iostream>\nint main(){std::cout << "{{ b }}two spaces!";}');
+      await page.click('[data-run-cpp]');
+      await page.waitForSelector('[data-debug-sample="2"]');
+      assert.match(await page.locator('.judge-difference').nth(2).textContent(),/第 1 行.*two··spaces.*two·spaces/);
+      await page.click('[data-debug-sample="2"]');
+      assert.equal(await page.inputValue('#customJudgeExpected'),'{{ b }}two  spaces!');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'custom judge overflow at 320px');
+
+      // An oversized custom bank keeps its 21st sample available for individual testing.
+      await go(page,'custom');
+      const samples=Array.from({length:21},(_,i)=>({in:String(i+1),out:String(i+1)}));
+      const pack={format:'csp-helper-pack',version:1,programs:[{title:'逐组复测',desc:'原样输出数字',samples}]};
+      await page.fill('#customJsonPaste',JSON.stringify(pack));
+      await page.click('#btnImportPastePack');
+      await page.locator('#customListBox [data-custom-open]').first().click();
+      await page.fill('#studyCode','#include <iostream>\nint main(){std::cout << std::cin.rdbuf();}');
+      let calls=0;
+      page.on('request',req=>{ if(req.url().endsWith('/api/judge/run')) calls++; });
+      await page.click('[data-run-cpp]');
+      assert.match(await page.textContent('.cpp-judge-report'),/21 组.*最多评测 20 组/);
+      assert.equal(calls,0);
+      await page.selectOption('#judgeSample','20');
+      assert.equal(await page.inputValue('#customJudgeInput'),'21');
+      assert.equal(await page.inputValue('#customJudgeExpected'),'21');
+      await page.click('[data-run-custom-cpp]');
+      await page.waitForFunction(()=>/自定义输出符合预期/.test(document.querySelector('.custom-judge-output').textContent));
+      assert.equal(calls,1);
+      // Returning through the bottom bar after editing or merging must use fresh samples.
+      await page.getByRole('button',{name:/编辑此题/}).click();
+      await page.fill('#cfProgTitle','改过的题');
+      await page.locator('[data-sample-out]').last().fill('42');
+      await page.click('#customSubmitBtn');
+      await page.click('.navbar [data-view="practice"]');
+      assert.match(await page.textContent('.prob-title'),/改过的题/);
+      await page.locator('.custom-judge summary').click();
+      await page.selectOption('#judgeSample','20');
+      assert.equal(await page.inputValue('#customJudgeExpected'),'42');
+      const customId=(await read(page)).db.customBank[0].id;
+      await go(page,'custom');
+      await page.fill('#customJsonPaste', JSON.stringify({
+        id:customId,title:'合并后的题',desc:'输出两倍',samples:[{in:'21',out:'42'}]
+      }));
+      await page.click('#btnImportPastePack');
+      await page.click('.navbar [data-view="practice"]');
+      assert.match(await page.textContent('.prob-title'),/合并后的题/);
+      await page.click('[data-run-cpp]');
+      await page.waitForSelector('[data-debug-sample="0"]');
+      assert.match(await page.textContent('.judge-difference'), /期望「42」.*实际「21」/);
+      await page.click('[data-debug-sample="0"]');
+
+      // An in-flight custom response belongs to its original editor and profile.
+      let finishCustom;
+      const customPending=new Promise(resolve=>{finishCustom=resolve;});
+      await page.route('**/api/judge/run',async route=>{
+        await customPending;
+        await route.fulfill({json:{status:'OK',passed:1,total:1,results:[{index:0,status:'OK',stdout:'old profile'}]}});
+      },{times:1});
+      await page.fill('#customJudgeExpected','');
+      await page.fill('#customJudgeInput','private-debug-input');
+      const customRequest=page.waitForRequest('**/api/judge/run');
+      await page.click('[data-run-custom-cpp]');
+      await customRequest;
+      const previous=(await read(page)).id;
+      await create(page,'独立调试档案');
+      assert.equal(await page.locator('#studyCode, #customJudgeInput').count(),0);
+      await open(page,41);
+      const customResponse=page.waitForResponse('**/api/judge/run');
+      finishCustom();
+      await customResponse;
+      assert.equal(await page.inputValue('#studyCode'),'');
+      assert.equal(await page.inputValue('#customJudgeInput'),bank.byId(41).samples[0].in);
+      assert.equal(await page.textContent('.custom-judge-output'),'');
+      await select(page,previous);
+      assert.doesNotMatch(JSON.stringify((await read(page)).db),/private-debug-input/);
+
+      // Local sample pass must NOT inflate home OJ AC KPI
+      await go(page, 'home');
+      assert.equal(await page.textContent('#kAcc'), '0');
+    }finally{
+      await context.close();
+      await new Promise(resolve => ojServer.close(resolve));
+    }
   });
   assert.deepEqual(errors,[],'browser console exceptions');
   console.log('All '+passed+' browser scenario groups passed. Bank: 71 programming + 56 choice.');

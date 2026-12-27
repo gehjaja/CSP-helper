@@ -1,7 +1,7 @@
 name: Windows offline installer
 on:
   pull_request:
-    paths: ['windows/**', '.github/workflows/offline-release.yml']
+    paths: ['windows/**', 'local-judge.cjs', 'cpp-tools.js', 'tests/judge.cjs', '.github/workflows/offline-release.yml']
   push:
     branches: [main]
     paths: ['windows/version.txt']
@@ -18,10 +18,18 @@ jobs:
           node-version: 22
       - run: npm install --ignore-scripts --no-package-lock
       - run: node tests/bank.cjs
-      - name: Build and install
+      - name: Build and test bundled C++14 toolchain
         shell: pwsh
         run: |
           ./windows/package.ps1 -OutputDir "$env:RUNNER_TEMP/stage"
+          $env:CXX = "$env:RUNNER_TEMP/stage/toolchain/bin/g++.exe"
+          node tests/judge.cjs
+          if ($LASTEXITCODE) { throw 'CLI judge tests failed' }
+          node tests/bank.cjs
+          if ($LASTEXITCODE) { throw 'Reference solutions failed' }
+      - name: Build and install
+        shell: pwsh
+        run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { throw 'Inno Setup unavailable' } }
           & $compiler "/DStage=$env:RUNNER_TEMP/stage" "/O$env:RUNNER_TEMP/output" windows/installer.iss
@@ -32,8 +40,15 @@ jobs:
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=49328'
           $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP/csp-webview-test"
           $env:CSP_DESKTOP_CDP = 'http://127.0.0.1:49328'
-          $app = Start-Process "$env:LOCALAPPDATA/Programs/CSP-helper/CSP-helper.exe" -ArgumentList '--test' -PassThru
-          try { node windows/smoke.cjs; if ($LASTEXITCODE) { throw 'Offline test failed' } } finally { if (!$app.HasExited) { $app.Kill() } }
+          $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/csp-judge-work").FullName
+          $app = Start-Process "$env:LOCALAPPDATA/Programs/CSP-helper/CSP-helper.exe" -ArgumentList '--test' -WindowStyle Hidden -PassThru
+          try {
+            node windows/smoke.cjs
+            if ($LASTEXITCODE) { throw 'Offline test failed' }
+            ./windows/test-close.ps1 -App $app
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -55,4 +70,5 @@ jobs:
         run: |
           echo '6671ef30302c708cbb87152c877bbf8fa0fd55f40e4a8b2e65b7dce8c0d4bb86  downloads/CSP-helper-v1.0.apk' | sha256sum -c -
           tag=$(cat windows/version.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --title "CSP 备考助手 v1.2 · Windows 离线版" --notes "新增自定义题库、JSON 题包与两套模拟。洛谷题目链接在内置页签打开。此版移除 Python 运行和参考解答，保留旧档案的 Python 草稿。题库、C++14 模板与坑点自检可断网使用，洛谷评测需要联网与洛谷账号。" installers/*.exe downloads/CSP-helper-v1.0.apk
+          (cd installers && sha256sum *.exe > SHA256SUMS.txt)
+          gh release create "$tag" --target "$GITHUB_SHA" --title "CSP 备考助手 $tag · Windows 离线版" --notes "Windows x64 版内置 C++14 编译器，可断网运行公开样例、自定义输入和期望输出。编译报错可跳转到代码行，输出错误可定位第一处差异并单独复测。请仅运行可信代码。本地结果不计入 OJ 通过数。洛谷提交仍需联网登录。Android 安装包沿用 v1.0。" installers/*.exe installers/SHA256SUMS.txt downloads/CSP-helper-v1.0.apk

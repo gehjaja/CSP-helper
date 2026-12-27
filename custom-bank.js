@@ -433,6 +433,31 @@ function editCustomQuestion(id){
   (type === "program" ? document.getElementById("cfProgTitle") : document.getElementById("cfChoiceQ")).focus();
 }
 
+// Question lists hold references to the bank objects. Keep those references live
+// when replacing a same-ID question from either the editor or an imported pack.
+function upsertCustomQuestion(item){
+  const multiple = isChoice(item);
+  const bank = multiple ? DB.customChoice : DB.customBank;
+  const old = bank.find(q => q.id === item.id);
+  if(!old){
+    bank.push(item);
+    return false;
+  }
+  if(multiple && choice.revealed && choice.list[choice.idx]?.id === item.id &&
+     (old.ans !== item.ans || old.q !== item.q || old.opts.some((option,i) => option !== item.opts[i]))){
+    // The old answer stays in history. Don't grade it against the edited options.
+    if(choice.chosen === old.ans) choice.right = Math.max(0, choice.right - 1);
+    choice.revealed = false;
+    choice.chosen = -1;
+  }
+  if(!multiple && old.cat !== item.cat){
+    moveCurrentAssessment(practice, old, item.cat);
+    moveCurrentAssessment(DB.normalPractice, old, item.cat);
+  }
+  Object.assign(old, item);
+  return true;
+}
+
 function saveCustomQuestionFromForm(event){
   event.preventDefault();
   if(!canEdit()) return;
@@ -480,13 +505,7 @@ function saveCustomQuestionFromForm(event){
         code: document.getElementById("cfProgCode").value
       }, existingIds);
 
-      if(editingCustomId){
-        const idx = DB.customBank.findIndex(q => q.id === editingCustomId);
-        if(idx !== -1) DB.customBank[idx] = item;
-        else DB.customBank.push(item);
-      }else{
-        DB.customBank.push(item);
-      }
+      upsertCustomQuestion(item);
     }else{
       const ansEl = form.querySelector('input[name="cfChoiceAns"]:checked');
       const item = normalizeCustomChoice({
@@ -498,13 +517,7 @@ function saveCustomQuestionFromForm(event){
         exp: document.getElementById("cfChoiceExp").value
       }, existingIds);
 
-      if(editingCustomId){
-        const idx = DB.customChoice.findIndex(q => q.id === editingCustomId);
-        if(idx !== -1) DB.customChoice[idx] = item;
-        else DB.customChoice.push(item);
-      }else{
-        DB.customChoice.push(item);
-      }
+      upsertCustomQuestion(item);
     }
   }catch(err){
     errBox.hidden = false;
@@ -536,16 +549,10 @@ function applyImportedCustomPack(pack, mode){
   }
 
   let added = 0, updated = 0;
-  pack.programs.forEach(item => {
-    const idx = DB.customBank.findIndex(q => q.id === item.id);
-    if(idx !== -1){ DB.customBank[idx] = item; updated++; }
-    else { DB.customBank.push(item); added++; }
-  });
-  pack.choices.forEach(item => {
-    const idx = DB.customChoice.findIndex(q => q.id === item.id);
-    if(idx !== -1){ DB.customChoice[idx] = item; updated++; }
-    else { DB.customChoice.push(item); added++; }
-  });
+  for(const item of pack.programs.concat(pack.choices)){
+    if(upsertCustomQuestion(item)) updated++;
+    else added++;
+  }
   invalidateBankIndex();
   if(!saveDB()) return false;
   renderCustomPage();
