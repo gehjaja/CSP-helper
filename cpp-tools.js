@@ -408,7 +408,7 @@ function probeLocalJudge(force){
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
     try{
-      const res = await fetch("/api/judge/status", {
+      const res = await fetch("/api/judge/status" + (force ? "?refresh=1" : ""), {
         method: "GET",
         cache: "no-store",
         signal: ctrl ? ctrl.signal : undefined

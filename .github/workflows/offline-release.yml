@@ -41,7 +41,13 @@ jobs:
           $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP/csp-webview-test"
           $env:CSP_DESKTOP_CDP = 'http://127.0.0.1:49328'
           $app = Start-Process "$env:LOCALAPPDATA/Programs/CSP-helper/CSP-helper.exe" -ArgumentList '--test' -PassThru
-          try { node windows/smoke.cjs; if ($LASTEXITCODE) { throw 'Offline test failed' } } finally { if (!$app.HasExited) { $app.Kill() } }
+          try {
+            node windows/smoke.cjs
+            if ($LASTEXITCODE) { throw 'Offline test failed' }
+            ./windows/test-close.ps1 -App $app
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer

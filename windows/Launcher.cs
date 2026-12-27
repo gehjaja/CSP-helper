@@ -32,8 +32,12 @@ class Launcher {
             });
             thread.IsBackground = true; thread.Start();
             ThreadPool.QueueUserWorkItem(_ => CppJudge.Warmup());
-            Application.Run(new DesktopWindow(Home, Array.IndexOf(args, "--test") >= 0));
-            listener.Stop();
+            try {
+                Application.Run(new DesktopWindow(Home, Array.IndexOf(args, "--test") >= 0));
+            } finally {
+                listener.Stop();
+                CppJudge.Shutdown();
+            }
         }
     }
 
@@ -70,7 +74,7 @@ class Launcher {
                 string reqPath=req[1].Split('?')[0];
 
                 if(method=="GET" && reqPath=="/api/judge/status") {
-                    wrote=true; WriteJson(stream,"200 OK",CppJudge.StatusJson());
+                    wrote=true; WriteJson(stream,"200 OK",CppJudge.StatusJson(req[1]=="/api/judge/status?refresh=1"));
                     return;
                 }
                 if(method=="POST" && reqPath=="/api/judge/run") {

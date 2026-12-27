@@ -20,6 +20,7 @@ static class CppJudge {
     static readonly Regex WhitespaceRe = new Regex(@"\s+", RegexOptions.Compiled);
     static readonly object CacheLock = new object();
     static readonly object JudgeLock = new object();
+    static volatile bool Stopping;
     static CompilerInfo CachedCompiler;
     static DateTime LastFailedProbeUtc = DateTime.MinValue;
 
@@ -47,13 +48,21 @@ static class CppJudge {
         return ser;
     }
 
+    public static void Shutdown() {
+        // Serve runs on background threads. Wait for the active request to finish
+        // killing its process tree and removing its temporary build directory.
+        Stopping = true;
+        lock (JudgeLock) { }
+        lock (CacheLock) { }
+    }
+
     public static void Warmup() {
         try { GetCompiler(); } catch (Exception) { }
     }
 
-    static CompilerInfo GetCompiler() {
+    static CompilerInfo GetCompiler(bool refresh = false) {
         lock (CacheLock) {
-            if (CachedCompiler != null && (CachedCompiler.Available || (DateTime.UtcNow - LastFailedProbeUtc).TotalSeconds < 10)) {
+            if (CachedCompiler != null && (CachedCompiler.Available || (!refresh && (DateTime.UtcNow - LastFailedProbeUtc).TotalSeconds < 10))) {
                 return CachedCompiler;
             }
             CompilerInfo detected = DetectCompiler();
@@ -99,6 +108,7 @@ static class CppJudge {
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var cand in candidates) {
+            if (Stopping) break;
             if (!seen.Add(cand.Key)) continue;
             ProcResult probe = RunProcess(cand.Key, "--version", Path.GetDirectoryName(cand.Key), null, ProbeTimeoutMs, Path.GetDirectoryName(cand.Key));
             if (!probe.TimedOut && probe.ExitCode == 0) {
@@ -127,8 +137,8 @@ static class CppJudge {
         };
     }
 
-    public static string StatusJson() {
-        CompilerInfo info = GetCompiler();
+    public static string StatusJson(bool refresh) {
+        CompilerInfo info = GetCompiler(refresh);
         var map = new Dictionary<string, object>();
         map["available"] = info.Available;
         map["bundled"] = info.Bundled;
@@ -199,6 +209,7 @@ static class CppJudge {
             timeoutMs = Math.Max(500, Math.Min(5000, (int)timeoutObj));
 
         lock (JudgeLock) {
+            if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
             string tempDir = Path.Combine(Path.GetTempPath(), "csp-oj-" + Guid.NewGuid().ToString("N"));
             bool createdDir = false;
             try {
@@ -236,6 +247,7 @@ static class CppJudge {
                 var runBudgetSw = Stopwatch.StartNew();
 
                 for (int i = 0; i < caseCount; i++) {
+                    if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
                     string stdinText = inputs[i];
                     string expected = outputs[i];
 
@@ -386,7 +398,7 @@ static class CppJudge {
 
     static void KillProcessTree(Process proc) {
         int pid = -1;
-        try { pid = proc.Id; } catch (Exception) { }
+        try { if (proc.HasExited) return; pid = proc.Id; } catch (Exception) { }
         if (pid > 0) {
             try {
                 var tkPsi = new ProcessStartInfo {
@@ -406,6 +418,7 @@ static class CppJudge {
     }
 
     static ProcResult RunProcess(string fileName, string arguments, string workDir, string stdinText, int timeoutMs, string prependPath) {
+        if (Stopping) throw new OperationCanceledException("评测服务正在关闭。");
         var psi = new ProcessStartInfo {
             FileName = fileName,
             Arguments = arguments,
@@ -443,7 +456,12 @@ static class CppJudge {
                 tOut.IsBackground = true; tErr.IsBackground = true; tIn.IsBackground = true;
                 tOut.Start(); tErr.Start(); tIn.Start();
 
-                bool exited = proc.WaitForExit(timeoutMs);
+                bool exited = false;
+                while (!Stopping) {
+                    int remaining = timeoutMs - (int)sw.ElapsedMilliseconds;
+                    if (remaining <= 0) break;
+                    if (proc.WaitForExit(Math.Min(remaining, 100))) { exited = true; break; }
+                }
                 bool timedOut = !exited;
                 if (timedOut) {
                     KillProcessTree(proc);

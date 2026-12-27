@@ -82,7 +82,10 @@ assert.throws(()=>context.parseCustomPack({q:'Bad ans',opts:['a','b','c','d'],an
 assert.throws(()=>context.parseCustomPack({title:'',desc:'d'}), /title/);
 console.log('Custom question bank schema, pack parser, security checks, and export round-trip passed.');
 
-const { matchesExpected } = require(path.join(__dirname, '../local-judge.cjs'));
+const { matchesExpected, detectCompiler } = require(path.join(__dirname, '../local-judge.cjs'));
+// The executable is only probed with --version. Resolve paths before switching to the temporary build folder.
+const relativeTool = path.relative(process.cwd(),process.execPath);
+assert.equal(path.normalize(detectCompiler(relativeTool).compiler),path.normalize(process.execPath));
 assert.equal(matchesExpected('  42\r\n', '42'), true, 'leading spaces and CRLF should match');
 assert.equal(matchesExpected('\n42\n\n', '42'), true, 'leading/trailing blank lines should match');
 assert.equal(matchesExpected('1020304050607', '0001020304050607'), false, 'missing hex leading zeros must be WA');

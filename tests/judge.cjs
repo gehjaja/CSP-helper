@@ -62,12 +62,48 @@ async function checkJudge(base, mode) {
   console.log(mode + ': HTTP validation, limit boundaries, exact/float/text comparison and first differences passed.');
 }
 
+// A server stop (the same handler as Ctrl+C) must interrupt a running sample
+// and finish deleting its build directory before returning.
+async function checkShutdown(base, shutdown) {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const marker = 'started-' + process.pid + '-' + Date.now();
+  const source = [
+    '#include <chrono>', '#include <thread>', '#include <fstream>',
+    'int main(){std::ofstream("' + marker + '") << "ready";',
+    'std::this_thread::sleep_for(std::chrono::seconds(4));}'
+  ].join('\n');
+  const pending = fetch(base + '/api/judge/run', {
+    method: 'POST', headers: {'Content-Type':'application/json','X-CSP-Judge':'1'},
+    body: JSON.stringify({code:source,cases:[{in:''}],timeoutMs:5000})
+  }).then(res=>res.json());
+  const tmp = os.tmpdir();
+  let dir;
+  for (const deadline = Date.now()+23000; Date.now()<deadline && !dir;) {
+    const name = fs.readdirSync(tmp).find(n=>n.startsWith('csp-oj-') && fs.existsSync(path.join(tmp,n,marker)));
+    if (name) dir = path.join(tmp,name);
+    else await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  assert.ok(dir,'test program did not start');
+  await shutdown();
+  assert.equal((await pending).status,'SYSTEM_ERROR');
+  assert.equal(fs.existsSync(dir),false,'server left a temporary build directory');
+  console.log('CLI shutdown interrupted the active sample and removed its temporary files.');
+}
+
 if (require.main === module) {
-  const {server} = createJudgeServer({port: 0});
+  const {server, compilerInfo, shutdown} = createJudgeServer({port: 0});
   server.listen(0, '127.0.0.1', async () => {
-    try { await checkJudge('http://127.0.0.1:' + server.address().port, 'cli'); }
+    const base = 'http://127.0.0.1:' + server.address().port;
+    try {
+      await checkJudge(base, 'cli');
+      compilerInfo.available = false; // simulate a cached negative probe
+      assert.ok((await (await fetch(base+'/api/judge/status?refresh=1')).json()).available);
+      await checkShutdown(base, shutdown);
+    }
     catch (error) { console.error(error); process.exitCode = 1; }
-    finally { server.close(); }
+    finally { await shutdown(); }
   });
 }
 module.exports = {checkJudge};

@@ -613,6 +613,14 @@ async function importData(page,data) {
     const packObj=JSON.parse(packText);
     assert.equal(packObj.format,'csp-helper-pack');
     assert.equal(packObj.programs.length,1);assert.equal(packObj.choices.length,1);
+    // Updating a choice must not silently grade a previous selection against a new key.
+    const prior=(await read(page)).db.history.length;
+    await page.fill('#customJsonPaste',JSON.stringify({...packObj.choices[0],ans:0,q:'更改后的选择题'}));
+    await page.click('#btnImportPastePack');
+    await page.click('.navbar [data-view="choice"]');
+    assert.match(await page.textContent('#choiceBody'),/更改后的选择题/);
+    assert.equal(await page.locator('#choiceBody [data-opt]:enabled').count(),4);
+    assert.equal((await read(page)).db.history.length,prior);
     const profA=(await read(page)).id;
     await create(page,'题包隔离用户');
     await go(page,'custom');
@@ -676,8 +684,10 @@ async function importData(page,data) {
       assert.ok(!stJson.compiler.includes('/') && !stJson.compiler.includes('\\'), 'status should expose compiler basename only');
 
       const page = await context.newPage();
+      await page.route('**/api/judge/status',route=>route.fulfill({status:404}),{times:1});
       await page.goto(ojBase); await ready(page);
       await open(page, 41);
+      await page.getByRole('button',{name:'重新检测'}).click();
       await page.waitForSelector('[data-run-cpp]:not([hidden])');
       assert.match(await page.textContent('[data-judge-status]'), /已就绪/);
 
@@ -809,6 +819,29 @@ async function importData(page,data) {
       await page.click('[data-run-custom-cpp]');
       await page.waitForFunction(()=>/自定义输出符合预期/.test(document.querySelector('.custom-judge-output').textContent));
       assert.equal(calls,1);
+      // Returning through the bottom bar after editing or merging must use fresh samples.
+      await page.getByRole('button',{name:/编辑此题/}).click();
+      await page.fill('#cfProgTitle','改过的题');
+      await page.locator('[data-sample-out]').last().fill('42');
+      await page.click('#customSubmitBtn');
+      await page.click('.navbar [data-view="practice"]');
+      assert.match(await page.textContent('.prob-title'),/改过的题/);
+      await page.locator('.custom-judge summary').click();
+      await page.selectOption('#judgeSample','20');
+      assert.equal(await page.inputValue('#customJudgeExpected'),'42');
+      const customId=(await read(page)).db.customBank[0].id;
+      await go(page,'custom');
+      await page.fill('#customJsonPaste', JSON.stringify({
+        id:customId,title:'合并后的题',desc:'输出两倍',samples:[{in:'21',out:'42'}]
+      }));
+      await page.click('#btnImportPastePack');
+      await page.click('.navbar [data-view="practice"]');
+      assert.match(await page.textContent('.prob-title'),/合并后的题/);
+      await page.click('[data-run-cpp]');
+      await page.waitForSelector('[data-debug-sample="0"]');
+      assert.match(await page.textContent('.judge-difference'), /期望「42」.*实际「21」/);
+      await page.click('[data-debug-sample="0"]');
+
       // An in-flight custom response belongs to its original editor and profile.
       let finishCustom;
       const customPending=new Promise(resolve=>{finishCustom=resolve;});

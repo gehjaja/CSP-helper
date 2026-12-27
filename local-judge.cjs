@@ -68,6 +68,9 @@ function detectCompiler(explicitCxx) {
   }
 
   for (const cand of candidates) {
+    // Compiler processes later start in a temporary working directory.
+    if (cand.path.includes("/") || (process.platform === "win32" && cand.path.includes("\\")))
+      cand.path = path.resolve(cand.path);
     const env = Object.assign({}, process.env);
     if (path.isAbsolute(cand.path)) {
       const dir = path.dirname(cand.path);
@@ -184,10 +187,13 @@ function runProcess(cmd, args, opts) {
 
     // Process creation on Windows can block before the run timer even starts.
     const start = Date.now();
+    const cancel = () => killProcessTree(child);
+    opts.signal?.addEventListener("abort", cancel, { once: true });
     const finish = result => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", cancel);
       resolve(result);
     };
 
@@ -257,7 +263,9 @@ function judgeError(status, compileOutput) {
   return {ok: false, status, compileMs: 0, compileOutput, passed: 0, total: 0, maxTimeMs: 0, results: []};
 }
 
-async function judgeCpp(payload, compilerInfo) {
+async function judgeCpp(payload, compilerInfo, signal) {
+  const cancelled = () => judgeError("SYSTEM_ERROR", "评测服务正在关闭。");
+  if (signal?.aborted) return cancelled();
   const invalid = message => judgeError("INPUT_ERROR", message);
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return invalid("请求体格式无效。");
   const {code, cases: rawCases, compare = "auto"} = payload;
@@ -294,8 +302,9 @@ async function judgeCpp(payload, compilerInfo) {
     const compile = await runProcess(
       compilerInfo.compiler,
       ["-std=c++14", "-O2", "-Wall", "-Wextra", "main.cpp", "-o", binName],
-      { cwd: tempDir, env, timeoutMs: COMPILE_TIMEOUT_MS }
+      { cwd: tempDir, env, timeoutMs: COMPILE_TIMEOUT_MS, signal }
     );
+    if (signal?.aborted) return cancelled();
     const compileOutput = sanitizeCompileOutput(compile.stderr || compile.stdout || "", tempDir, srcPath);
     if (compile.timedOut) {
       return {
@@ -350,9 +359,11 @@ async function judgeCpp(payload, compilerInfo) {
       const run = await runProcess(binPath, [], {
         cwd: tempDir,
         env,
+        signal,
         input: stdinText.endsWith("\n") || !stdinText ? stdinText : stdinText + "\n",
         timeoutMs
       });
+      if (signal?.aborted) return cancelled();
       if (run.timeMs > maxTimeMs) maxTimeMs = run.timeMs;
 
       let st = "OK", difference = 0;
@@ -432,10 +443,11 @@ function createJudgeServer(options) {
   const compilerInfo = detectCompiler(opts.cxx);
   const extraFiles = opts.extraFiles || {};
   let boundPort = opts.port !== undefined ? opts.port : 41763;
+  const stopping = new AbortController();
   let judgeQueue = Promise.resolve();
 
   function enqueueJudge(payload) {
-    const task = judgeQueue.then(() => judgeCpp(payload, compilerInfo));
+    const task = judgeQueue.then(() => judgeCpp(payload, compilerInfo, stopping.signal));
     judgeQueue = task.then(() => {}, () => {});
     return task;
   }
@@ -446,6 +458,8 @@ function createJudgeServer(options) {
 
     if (req.method === "GET" && reqPath === "/api/judge/status") {
       if (!isAllowedHost(req.headers.host, port)) { sendJson(res, 403, { error: "Forbidden host" }); return; }
+      if (!compilerInfo.available && req.url === "/api/judge/status?refresh=1")
+        Object.assign(compilerInfo, detectCompiler(opts.cxx));
       sendJson(res, 200, {
         mode: "cli",
         available: compilerInfo.available,
@@ -532,7 +546,14 @@ function createJudgeServer(options) {
     fs.createReadStream(fullPath).pipe(res);
   });
 
-  return { server, compilerInfo };
+  function shutdown() {
+    if (!stopping.signal.aborted) {
+      server.close();
+      stopping.abort();
+    }
+    return judgeQueue;
+  }
+  return { server, compilerInfo, shutdown };
 }
 
 if (require.main === module) {
@@ -549,7 +570,9 @@ if (require.main === module) {
       cxx = args[++i];
     }
   }
-  const { server, compilerInfo } = createJudgeServer({ port, cxx });
+  const { server, compilerInfo, shutdown } = createJudgeServer({ port, cxx });
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
   server.listen(port, "127.0.0.1", () => {
     const addr = server.address();
     console.log("CSP 备考助手 · 离线 C++14 本地评测服务已启动：http://127.0.0.1:" + addr.port + "/");
