@@ -40,7 +40,8 @@ jobs:
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=49328'
           $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP/csp-webview-test"
           $env:CSP_DESKTOP_CDP = 'http://127.0.0.1:49328'
-          $app = Start-Process "$env:LOCALAPPDATA/Programs/CSP-helper/CSP-helper.exe" -ArgumentList '--test' -PassThru
+          $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/csp-judge-work").FullName
+          $app = Start-Process "$env:LOCALAPPDATA/Programs/CSP-helper/CSP-helper.exe" -ArgumentList '--test' -WindowStyle Hidden -PassThru
           try {
             node windows/smoke.cjs
             if ($LASTEXITCODE) { throw 'Offline test failed' }

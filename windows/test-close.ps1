@@ -26,7 +26,21 @@ $app.Refresh()
 if([TestCspWindow]::Window($app.Id) -eq [IntPtr]::Zero){ throw 'No desktop window handle for close test' }
 $http = [System.Net.Http.HttpClient]::new()
 $http.DefaultRequestHeaders.Add('X-CSP-Judge','1')
-$source = "#include <chrono>" + [char]10 + "#include <thread>" + [char]10 + "int main(){std::this_thread::sleep_for(std::chrono::seconds(4));}"
+# Use a unique marker in the actual build directory. Runner paths can be
+# reported with either a long user name or an 8.3 alias by different APIs.
+$marker = 'ready-' + [Guid]::NewGuid().ToString('N')
+$source = @"
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <process.h>
+#include <thread>
+int main() {
+    std::ofstream("started.tmp") << _getpid();
+    if (std::rename("started.tmp", "$marker") != 0) return 2;
+    std::this_thread::sleep_for(std::chrono::seconds(4));
+}
+"@
 $body = @{code=$source; cases=@(@{in='' }); timeoutMs=5000} | ConvertTo-Json -Depth 5 -Compress
 $data = [System.Net.Http.StringContent]::new($body,[Text.Encoding]::UTF8,'application/json')
 try {
@@ -34,11 +48,18 @@ try {
     $deadline = [DateTime]::UtcNow.AddSeconds(24)
     $sample = $null
     do {
-        $sample=Get-Process -Name 'main' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like (Join-Path $env:TEMP 'csp-oj-*\main.exe') } | Select-Object -First 1
+        $dirs = Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Directory -Filter 'csp-oj-*'
+        foreach ($dir in $dirs) {
+            $ready = Join-Path $dir.FullName $marker
+            if (!(Test-Path -LiteralPath $ready -PathType Leaf)) { continue }
+            $testPath = $dir.FullName
+            $sample = Get-Process -Id ([int][IO.File]::ReadAllText($ready)) -ErrorAction Stop
+            if ($sample.HasExited) { throw 'Sample already exited before window close' }
+            break
+        }
         if (!$sample){Start-Sleep -Milliseconds 50}
     } while (!$sample -and !$pending.IsCompleted -and [DateTime]::UtcNow -lt $deadline)
     if(!$sample){ if($pending.IsCompleted){$pending.Result.Content.ReadAsStringAsync().Result};throw 'Failed to observe test program running' }
-    $testPath=Split-Path $sample.Path -Parent
     $watch=[Diagnostics.Stopwatch]::StartNew()
     if(![TestCspWindow]::Close($app.Id)){throw 'Unable to close desktop test window'}
     if(!$app.WaitForExit(8000)){throw 'Window close timed out'}
