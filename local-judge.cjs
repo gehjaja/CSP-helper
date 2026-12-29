@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
+const crypto = require("node:crypto");
 const { spawn, spawnSync } = require("node:child_process");
 
 const ROOT = __dirname;
@@ -16,6 +17,7 @@ const MAX_STDIN_BYTES = 64 * 1024;
 const MAX_STREAM_BYTES = 64 * 1024;
 const COMPILE_TIMEOUT_MS = 15000;
 const MAX_TOTAL_RUN_MS = 15000;
+const MAX_COMPILE_CACHE = 4;
 const FLOAT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 const MIME = {
@@ -259,11 +261,52 @@ function runProcess(cmd, args, opts) {
   });
 }
 
-function judgeError(status, compileOutput) {
-  return {ok: false, status, compileMs: 0, compileOutput, passed: 0, total: 0, maxTimeMs: 0, results: []};
+function createCompileCache(maxEntries) {
+  const limit = maxEntries || MAX_COMPILE_CACHE;
+  const entries = new Map();
+  function removeDir(dir) {
+    if (!dir) return;
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+  return {
+    get(key) {
+      const entry = entries.get(key);
+      if (!entry) return null;
+      if (!fs.existsSync(entry.binPath)) {
+        entries.delete(key);
+        removeDir(entry.dir);
+        return null;
+      }
+      entries.delete(key);
+      entries.set(key, entry);
+      return entry;
+    },
+    set(key, entry) {
+      if (entries.has(key)) {
+        const prev = entries.get(key);
+        entries.delete(key);
+        if (prev && prev.dir !== entry.dir) removeDir(prev.dir);
+      }
+      entries.set(key, entry);
+      while (entries.size > limit) {
+        const oldestKey = entries.keys().next().value;
+        const oldest = entries.get(oldestKey);
+        entries.delete(oldestKey);
+        if (oldest) removeDir(oldest.dir);
+      }
+    },
+    clear() {
+      for (const entry of entries.values()) removeDir(entry.dir);
+      entries.clear();
+    }
+  };
 }
 
-async function judgeCpp(payload, compilerInfo, signal) {
+function judgeError(status, compileOutput) {
+  return {ok: false, status, compileMs: 0, cached: false, compileOutput, passed: 0, total: 0, maxTimeMs: 0, results: []};
+}
+
+async function judgeCpp(payload, compilerInfo, signal, options) {
   const cancelled = () => judgeError("SYSTEM_ERROR", "评测服务正在关闭。");
   if (signal?.aborted) return cancelled();
   const invalid = message => judgeError("INPUT_ERROR", message);
@@ -287,51 +330,85 @@ async function judgeCpp(payload, compilerInfo, signal) {
   if (checked && checked !== rawCases.length) return invalid("请为所有样例填写期望输出，或全部留空仅运行。");
   if (!compilerInfo?.available) return judgeError("NO_COMPILER", compilerInfo?.hint || "未找到可用的 C++14 编译器");
   const timeoutMs = Number.isInteger(payload.timeoutMs) ? Math.max(500, Math.min(5000, payload.timeoutMs)) : 2000;
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "csp-oj-"));
-  const srcPath = path.join(tempDir, "main.cpp");
+  const compileCache = options && options.compileCache ? options.compileCache : null;
   const binName = process.platform === "win32" ? "main.exe" : "main";
-  const binPath = path.join(tempDir, binName);
+  const compileFlags = ["-std=c++14", "-O2", "-Wall", "-Wextra"];
+  if (process.platform === "win32") compileFlags.push("-Wl,--stack,268435456");
 
   const env = Object.assign({}, process.env);
   if (path.isAbsolute(compilerInfo.compiler)) {
     env.PATH = path.dirname(compilerInfo.compiler) + path.delimiter + (env.PATH || "");
   }
 
+  const cacheKey = compileCache
+    ? crypto.createHash("sha256").update(compilerInfo.compiler + "\0" + compileFlags.join(" ") + "\0" + code).digest("hex")
+    : "";
+
+  let buildDir = "";
+  let ownBuildDir = false;
+  let runDir = "";
+  let binPath = "";
+  let compileMs = 0;
+  let compileOutput = "";
+  let cached = false;
+
   try {
-    fs.writeFileSync(srcPath, code, "utf8");
-    const compile = await runProcess(
-      compilerInfo.compiler,
-      ["-std=c++14", "-O2", "-Wall", "-Wextra", "main.cpp", "-o", binName],
-      { cwd: tempDir, env, timeoutMs: COMPILE_TIMEOUT_MS, signal }
-    );
-    if (signal?.aborted) return cancelled();
-    const compileOutput = sanitizeCompileOutput(compile.stderr || compile.stdout || "", tempDir, srcPath);
-    if (compile.timedOut) {
-      return {
-        ok: false,
-        status: "CE",
-        compileMs: compile.timeMs,
-        compileOutput: "编译超时（超过 15 秒）。\n" + compileOutput,
-        passed: 0,
-        total: rawCases.length,
-        maxTimeMs: 0,
-        timeoutMs,
-        results: []
-      };
+    const hit = compileCache ? compileCache.get(cacheKey) : null;
+    if (hit) {
+      binPath = hit.binPath;
+      compileOutput = hit.compileOutput;
+      compileMs = 0;
+      cached = true;
+    } else {
+      buildDir = fs.mkdtempSync(path.join(os.tmpdir(), "csp-oj-bin-"));
+      ownBuildDir = true;
+      const srcPath = path.join(buildDir, "main.cpp");
+      binPath = path.join(buildDir, binName);
+      fs.writeFileSync(srcPath, code, "utf8");
+      const compile = await runProcess(
+        compilerInfo.compiler,
+        compileFlags.concat(["main.cpp", "-o", binName]),
+        { cwd: buildDir, env, timeoutMs: COMPILE_TIMEOUT_MS, signal }
+      );
+      if (signal?.aborted) return cancelled();
+      compileMs = compile.timeMs;
+      compileOutput = sanitizeCompileOutput(compile.stderr || compile.stdout || "", buildDir, srcPath);
+      if (compile.timedOut) {
+        return {
+          ok: false,
+          status: "CE",
+          compileMs,
+          cached: false,
+          compileOutput: "编译超时（超过 15 秒）。\n" + compileOutput,
+          passed: 0,
+          total: rawCases.length,
+          maxTimeMs: 0,
+          timeoutMs,
+          results: []
+        };
+      }
+      if (compile.code !== 0 || !fs.existsSync(binPath)) {
+        return {
+          ok: false,
+          status: "CE",
+          compileMs,
+          cached: false,
+          compileOutput: compileOutput || "编译失败（退出码 " + compile.code + "）",
+          passed: 0,
+          total: rawCases.length,
+          maxTimeMs: 0,
+          timeoutMs,
+          results: []
+        };
+      }
+      if (compileCache) {
+        try { fs.rmSync(srcPath, { force: true }); } catch {}
+        compileCache.set(cacheKey, { dir: buildDir, binPath, compileOutput });
+        ownBuildDir = false;
+      }
     }
-    if (compile.code !== 0 || !fs.existsSync(binPath)) {
-      return {
-        ok: false,
-        status: "CE",
-        compileMs: compile.timeMs,
-        compileOutput: compileOutput || "编译失败（退出码 " + compile.code + "）",
-        passed: 0,
-        total: rawCases.length,
-        maxTimeMs: 0,
-        timeoutMs,
-        results: []
-      };
-    }
+
+    runDir = compileCache ? fs.mkdtempSync(path.join(os.tmpdir(), "csp-oj-run-")) : buildDir;
 
     const results = [];
     let passed = 0;
@@ -357,7 +434,7 @@ async function judgeCpp(payload, compilerInfo, signal) {
       }
 
       const run = await runProcess(binPath, [], {
-        cwd: tempDir,
+        cwd: runDir,
         env,
         signal,
         input: stdinText.endsWith("\n") || !stdinText ? stdinText : stdinText + "\n",
@@ -389,7 +466,8 @@ async function judgeCpp(payload, compilerInfo, signal) {
         stderr: run.stderr,
         expected,
         difference: difference || undefined,
-        exitCode: run.code
+        exitCode: run.code,
+        signal: run.signal || undefined
       });
     }
 
@@ -397,7 +475,8 @@ async function judgeCpp(payload, compilerInfo, signal) {
     return {
       ok: !firstFail,
       status: overall,
-      compileMs: compile.timeMs,
+      compileMs,
+      cached,
       compileOutput,
       passed,
       total: results.length,
@@ -406,7 +485,12 @@ async function judgeCpp(payload, compilerInfo, signal) {
       results
     };
   } finally {
-    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    if (runDir && runDir !== buildDir) {
+      try { fs.rmSync(runDir, { recursive: true, force: true }); } catch {}
+    }
+    if (ownBuildDir && buildDir) {
+      try { fs.rmSync(buildDir, { recursive: true, force: true }); } catch {}
+    }
   }
 }
 
@@ -445,9 +529,12 @@ function createJudgeServer(options) {
   let boundPort = opts.port !== undefined ? opts.port : 41763;
   const stopping = new AbortController();
   let judgeQueue = Promise.resolve();
+  const compileCache = createCompileCache(MAX_COMPILE_CACHE);
+  const cleanupCache = () => compileCache.clear();
+  process.once("exit", cleanupCache);
 
   function enqueueJudge(payload) {
-    const task = judgeQueue.then(() => judgeCpp(payload, compilerInfo, stopping.signal));
+    const task = judgeQueue.then(() => judgeCpp(payload, compilerInfo, stopping.signal, { compileCache }));
     judgeQueue = task.then(() => {}, () => {});
     return task;
   }
@@ -546,12 +633,17 @@ function createJudgeServer(options) {
     fs.createReadStream(fullPath).pipe(res);
   });
 
+  server.on("close", () => {
+    process.removeListener("exit", cleanupCache);
+    judgeQueue.finally(cleanupCache);
+  });
+
   function shutdown() {
     if (!stopping.signal.aborted) {
       server.close();
       stopping.abort();
     }
-    return judgeQueue;
+    return judgeQueue.finally(cleanupCache);
   }
   return { server, compilerInfo, shutdown };
 }
@@ -585,4 +677,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { detectCompiler, normalizeOutput, matchesExpected, judgeCpp, createJudgeServer };
+module.exports = { detectCompiler, normalizeOutput, matchesExpected, createCompileCache, judgeCpp, createJudgeServer };

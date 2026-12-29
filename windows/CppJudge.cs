@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -16,13 +17,23 @@ static class CppJudge {
     const int CompileTimeoutMs = 15000;
     const int MaxTotalRunMs = 15000;
     const int ProbeTimeoutMs = 8000;
+    const int MaxCompileCache = 4;
+    const string CompileFlags = "-std=c++14 -O2 -Wall -Wextra -Wl,--stack,268435456";
     static readonly Regex FloatRe = new Regex(@"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$", RegexOptions.Compiled);
     static readonly Regex WhitespaceRe = new Regex(@"\s+", RegexOptions.Compiled);
     static readonly object CacheLock = new object();
     static readonly object JudgeLock = new object();
+    static readonly List<CompiledArtifact> CompileCache = new List<CompiledArtifact>();
     static volatile bool Stopping;
     static CompilerInfo CachedCompiler;
     static DateTime LastFailedProbeUtc = DateTime.MinValue;
+
+    sealed class CompiledArtifact {
+        public string Key;
+        public string Dir;
+        public string BinPath;
+        public string CompileOutput;
+    }
 
     sealed class CompilerInfo {
         public bool Available;
@@ -52,7 +63,9 @@ static class CppJudge {
         // Serve runs on background threads. Wait for the active request to finish
         // killing its process tree and removing its temporary build directory.
         Stopping = true;
-        lock (JudgeLock) { }
+        lock (JudgeLock) {
+            ClearCompileCache();
+        }
         lock (CacheLock) { }
     }
 
@@ -210,36 +223,66 @@ static class CppJudge {
 
         lock (JudgeLock) {
             if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
-            string tempDir = Path.Combine(Path.GetTempPath(), "csp-oj-" + Guid.NewGuid().ToString("N"));
-            bool createdDir = false;
+            string buildDir = null;
+            bool ownBuildDir = false;
+            string runDir = null;
             try {
-                Directory.CreateDirectory(tempDir);
-                createdDir = true;
-                string srcPath = Path.Combine(tempDir, "main.cpp");
-                string binPath = Path.Combine(tempDir, "main.exe");
                 string binDir = Path.GetDirectoryName(compiler.Path);
+                string cacheKey = ComputeSha256(compiler.Path + "\0" + CompileFlags + "\0" + code);
+                CompiledArtifact hit = FindCachedArtifact(cacheKey);
+                string binPath;
+                string compileOut;
+                int compileMs;
+                bool cached;
 
-                File.WriteAllText(srcPath, code, new UTF8Encoding(false));
-                string compileArgs = "-std=c++14 -O2 -Wall -Wextra main.cpp -o main.exe";
-                ProcResult compile = RunProcess(compiler.Path, compileArgs, tempDir, null, CompileTimeoutMs, binDir);
-                if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
-                string compileOut = (string.IsNullOrEmpty(compile.Stderr) ? compile.Stdout : compile.Stderr) ?? "";
-                compileOut = SanitizeCompileOutput(compileOut, tempDir, srcPath);
+                if (hit != null) {
+                    binPath = hit.BinPath;
+                    compileOut = hit.CompileOutput;
+                    compileMs = 0;
+                    cached = true;
+                } else {
+                    buildDir = Path.Combine(Path.GetTempPath(), "csp-oj-bin-" + Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(buildDir);
+                    ownBuildDir = true;
+                    string srcPath = Path.Combine(buildDir, "main.cpp");
+                    binPath = Path.Combine(buildDir, "main.exe");
 
-                if (compile.TimedOut) {
-                    var res = MakeError("CE", "编译超时（超过 15 秒）。\n" + compileOut);
-                    res["compileMs"] = compile.TimeMs;
-                    res["total"] = caseCount;
-                    res["timeoutMs"] = timeoutMs;
-                    return ser.Serialize(res);
+                    File.WriteAllText(srcPath, code, new UTF8Encoding(false));
+                    string compileArgs = CompileFlags + " main.cpp -o main.exe";
+                    ProcResult compile = RunProcess(compiler.Path, compileArgs, buildDir, null, CompileTimeoutMs, binDir);
+                    if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
+                    compileMs = compile.TimeMs;
+                    compileOut = (string.IsNullOrEmpty(compile.Stderr) ? compile.Stdout : compile.Stderr) ?? "";
+                    compileOut = SanitizeCompileOutput(compileOut, buildDir, srcPath);
+                    cached = false;
+
+                    if (compile.TimedOut) {
+                        var res = MakeError("CE", "编译超时（超过 15 秒）。\n" + compileOut);
+                        res["compileMs"] = compileMs;
+                        res["total"] = caseCount;
+                        res["timeoutMs"] = timeoutMs;
+                        return ser.Serialize(res);
+                    }
+                    if (compile.ExitCode != 0 || !File.Exists(binPath)) {
+                        var res = MakeError("CE", string.IsNullOrEmpty(compileOut) ? ("编译失败（退出码 " + compile.ExitCode + "）") : compileOut);
+                        res["compileMs"] = compileMs;
+                        res["total"] = caseCount;
+                        res["timeoutMs"] = timeoutMs;
+                        return ser.Serialize(res);
+                    }
+
+                    try { File.Delete(srcPath); } catch (Exception) { }
+                    StoreCachedArtifact(new CompiledArtifact {
+                        Key = cacheKey,
+                        Dir = buildDir,
+                        BinPath = binPath,
+                        CompileOutput = compileOut
+                    });
+                    ownBuildDir = false;
                 }
-                if (compile.ExitCode != 0 || !File.Exists(binPath)) {
-                    var res = MakeError("CE", string.IsNullOrEmpty(compileOut) ? ("编译失败（退出码 " + compile.ExitCode + "）") : compileOut);
-                    res["compileMs"] = compile.TimeMs;
-                    res["total"] = caseCount;
-                    res["timeoutMs"] = timeoutMs;
-                    return ser.Serialize(res);
-                }
+
+                runDir = Path.Combine(Path.GetTempPath(), "csp-oj-run-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(runDir);
 
                 var results = new List<Dictionary<string, object>>();
                 int passed = 0;
@@ -270,7 +313,7 @@ static class CppJudge {
                         ? (stdinText + "\n")
                         : stdinText;
 
-                    ProcResult run = RunProcess(binPath, "", tempDir, inputToFeed, timeoutMs, binDir);
+                    ProcResult run = RunProcess(binPath, "", runDir, inputToFeed, timeoutMs, binDir);
                     if (Stopping) return ser.Serialize(MakeError("SYSTEM_ERROR", "评测服务正在关闭。"));
                     if (run.TimeMs > maxTimeMs) maxTimeMs = run.TimeMs;
 
@@ -303,7 +346,8 @@ static class CppJudge {
                 var finalRes = new Dictionary<string, object>();
                 finalRes["ok"] = string.IsNullOrEmpty(firstFail);
                 finalRes["status"] = overall;
-                finalRes["compileMs"] = compile.TimeMs;
+                finalRes["compileMs"] = compileMs;
+                finalRes["cached"] = cached;
                 finalRes["compileOutput"] = compileOut;
                 finalRes["passed"] = passed;
                 finalRes["total"] = results.Count;
@@ -314,8 +358,62 @@ static class CppJudge {
             } catch (Exception ex) {
                 return ser.Serialize(MakeError("SYSTEM_ERROR", "本地评测运行异常：" + ex.Message));
             } finally {
-                if (createdDir) CleanupDir(tempDir);
+                if (runDir != null) CleanupDir(runDir);
+                if (ownBuildDir && buildDir != null) CleanupDir(buildDir);
             }
+        }
+    }
+
+    static void ClearCompileCache() {
+        for (int i = 0; i < CompileCache.Count; i++) {
+            CleanupDir(CompileCache[i].Dir);
+        }
+        CompileCache.Clear();
+    }
+
+    static string ComputeSha256(string text) {
+        using (var sha = SHA256.Create()) {
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
+            byte[] hash = sha.ComputeHash(bytes);
+            var sb = new StringBuilder(hash.Length * 2);
+            for (int i = 0; i < hash.Length; i++) {
+                sb.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
+        }
+    }
+
+    static CompiledArtifact FindCachedArtifact(string key) {
+        for (int i = CompileCache.Count - 1; i >= 0; i--) {
+            CompiledArtifact item = CompileCache[i];
+            if (string.Equals(item.Key, key, StringComparison.Ordinal)) {
+                CompileCache.RemoveAt(i);
+                if (File.Exists(item.BinPath)) {
+                    CompileCache.Add(item);
+                    return item;
+                }
+                CleanupDir(item.Dir);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    static void StoreCachedArtifact(CompiledArtifact artifact) {
+        for (int i = CompileCache.Count - 1; i >= 0; i--) {
+            if (string.Equals(CompileCache[i].Key, artifact.Key, StringComparison.Ordinal)) {
+                CompiledArtifact prev = CompileCache[i];
+                CompileCache.RemoveAt(i);
+                if (!string.Equals(prev.Dir, artifact.Dir, StringComparison.OrdinalIgnoreCase)) {
+                    CleanupDir(prev.Dir);
+                }
+            }
+        }
+        CompileCache.Add(artifact);
+        while (CompileCache.Count > MaxCompileCache) {
+            CompiledArtifact oldest = CompileCache[0];
+            CompileCache.RemoveAt(0);
+            CleanupDir(oldest.Dir);
         }
     }
 
@@ -333,6 +431,7 @@ static class CppJudge {
         map["ok"] = false;
         map["status"] = status;
         map["compileMs"] = 0;
+        map["cached"] = false;
         map["compileOutput"] = message ?? "";
         map["passed"] = 0;
         map["total"] = 0;

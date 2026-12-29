@@ -37,7 +37,8 @@ async function checkJudge(base, mode) {
     assert.deepEqual(result.results, []);
     assert.match(result.compileOutput, message);
   }
-  assert.equal((await run(twenty, 'tokens')).passed, 20);
+  const twentyRun = await run(twenty, 'tokens');
+  assert.equal(twentyRun.passed, 20);
   const exact = await run([{in: '字'.repeat(21845) + 'a'}], 'tokens',
     '#include <cstdio>\nint main(){int n=0; while(getchar()!=EOF) ++n; printf("%d",n);}');
   assert.equal(exact.results[0].stdout, '65537'); // UTF-8 payload + final newline.
@@ -46,9 +47,12 @@ async function checkJudge(base, mode) {
     assert.equal(result.status, 'WA', JSON.stringify(result).slice(0, 400));
     assert.deepEqual(result.results.map(row => row.status), verdicts);
     assert.deepEqual(result.results.map(row => row.difference || 0), differences);
+    return result;
   };
-  await check('text', [['a  b', 'a  b'], ['a\nb c', 'a\nb  c'], ['a\n\n', 'a'], ['a ', 'a']],
+  const firstTextCheck = await check('text', [['a  b', 'a  b'], ['a\nb c', 'a\nb  c'], ['a\n\n', 'a'], ['a ', 'a']],
     ['AC','WA','WA','WA'], [0,2,2,1]);
+  assert.equal(firstTextCheck.cached, true, 'unchanged source should reuse compiled binary cache');
+  assert.equal(firstTextCheck.compileMs, 0);
   await check('tokens', [['a  b', 'a b'], ['2.5 7', '2.50 7'], ['1 2','1'], ['1','1 2'], ['9007199254740992','9007199254740993']],
     ['AC','WA','WA','WA','WA'], [0,1,2,2,1]);
   await check('abs0.1', [['50.1', '50.0000000000'], ['50.05 9', '50.0000000000 10'], ['0.101', '0'], ['1000001', '1000000.0']],
@@ -59,7 +63,21 @@ async function checkJudge(base, mode) {
   assert.equal(limit.status, 'OLE');
   assert.equal(limit.passed, 0);
   assert.match(limit.results[0].stdout, /已截断至 64 KB/);
-  console.log(mode + ': HTTP validation, limit boundaries, exact/float/text comparison and first differences passed.');
+  // Deep non-tail recursion (>3MB stack frames) verifies 256MB stack on Windows and compile cache reuse.
+  const deepRec = '#include <iostream>\nint dfs(int n){ volatile char buf[96]; buf[0]=(char)(n&127); if(n<=0) return 0; return 1 + dfs(n-1) + (buf[0]&0); }\nint main(){ std::cout << dfs(35000) << "\\n"; return 0; }';
+  const rec1 = await run([{in: '', out: '35000'}], 'tokens', deepRec);
+  assert.equal(rec1.status, 'AC', 'deep recursion should succeed with 256MB stack');
+  assert.equal(rec1.cached, false);
+  const rec2 = await run([{in: '', out: '35000'}], 'tokens', deepRec);
+  assert.equal(rec2.status, 'AC');
+  assert.equal(rec2.cached, true);
+  assert.equal(rec2.compileMs, 0);
+  if (mode === 'cli' && process.platform !== 'win32') {
+    const abortRes = await run([{in: ''}], 'tokens', '#include <cstdlib>\nint main(){ std::abort(); }');
+    assert.equal(abortRes.status, 'RE');
+    assert.equal(abortRes.results[0].signal, 'SIGABRT');
+  }
+  console.log(mode + ': HTTP validation, limit boundaries, compile cache, 256MB stack, exact/float/text comparison and first differences passed.');
 }
 
 // A server stop (the same handler as Ctrl+C) must interrupt a running sample
@@ -86,12 +104,16 @@ async function checkShutdown(base, shutdown) {
     else await new Promise(resolve=>setTimeout(resolve,50));
   }
   assert.ok(dir,'test program did not start');
+  const cachedBins = fs.readdirSync(tmp).filter(n=>n.startsWith('csp-oj-bin-')).map(n=>path.join(tmp,n));
   const start = Date.now();
   await shutdown();
   assert.ok(Date.now()-start < 3800,'server waited for natural completion instead of cancelling');
   assert.equal((await pending).status,'SYSTEM_ERROR');
-  assert.equal(fs.existsSync(dir),false,'server left a temporary build directory');
-  console.log('CLI shutdown interrupted the active sample and removed its temporary files.');
+  assert.equal(fs.existsSync(dir),false,'server left a temporary run directory');
+  for (const binDir of cachedBins) {
+    assert.equal(fs.existsSync(binDir),false,'server left a cached build directory: ' + binDir);
+  }
+  console.log('CLI shutdown interrupted the active sample and removed all temporary and cached build files.');
 }
 
 if (require.main === module) {

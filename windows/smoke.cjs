@@ -69,7 +69,7 @@ const assert=require('node:assert/strict');
     // Verify 64-bit integer off-by-1 is strictly WA (not falsely matched by float tolerance)
     const int64Res=await page.evaluate(async()=>runLocalJudge('#include <iostream>\nint main(){ std::cout << 9007199254740992LL << "\\n"; }',[{in:'',out:'9007199254740993'}],2000));
     assert.equal(int64Res.status,'WA');
-    // Verify custom stdin execution
+    // Verify custom stdin execution (and compile cache reuse for unchanged code)
     await page.click('.custom-judge summary');
     await page.fill('#customJudgeInput','3\n2 4 2');
     await page.fill('#customJudgeExpected','');
@@ -80,9 +80,10 @@ const assert=require('node:assert/strict');
     assert.match(await page.textContent('.custom-judge-output'),/重新运行/);
     await page.click('[data-run-custom-cpp]');
     await page.waitForFunction(()=>/自定义输出符合预期/.test(document.querySelector('.custom-judge-output').textContent),null,{timeout:20000});
+    assert.match(await page.textContent('.custom-judge-output'),/已复用编译缓存/);
     await page.click('[data-lv="ok"]');
     assert.match(await page.textContent('#refCodeBlock'),/#include/);
     await page.reload(); await page.waitForFunction(()=>activeProfile && DB.done.includes(41));
-    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/CE/TLE/64-bit/custom stdin and expected output) and saved progress passed');
+    console.log((desktopEndpoint?'Desktop WebView2: ':'Browser: ')+'offline bank, bundled C++14 compiler (AC/WA/CE/TLE/64-bit/256MB-stack/cache/custom stdin and expected output) and saved progress passed');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -110,7 +110,24 @@ context.location={protocol:'https:',hostname:'gehjaja.github.io'};
 context.fetch=()=>{ probes++; throw new Error('unexpected static-site API call'); };
 context.probeLocalJudge();
 assert.equal(probes,0,'static deployments must not request a compiler endpoint');
-console.log('Offline C++14 judge rules, edge cases and static mode passed.');
+assert.match(context.describeRuntimeError(-1073741571, ''), /0xC00000FD.*栈溢出/);
+assert.match(context.describeRuntimeError(3221225725, ''), /0xC00000FD.*栈溢出/);
+assert.match(context.describeRuntimeError(-1073741819, ''), /0xC0000005.*访问越界/);
+assert.match(context.describeRuntimeError(-1073741676, ''), /0xC0000094.*除以 0/);
+assert.match(context.describeRuntimeError(null, 'SIGSEGV'), /SIGSEGV.*段错误/);
+assert.match(context.describeRuntimeError(null, 'SIGFPE'), /SIGFPE.*算术异常/);
+assert.match(context.describeRuntimeError(139, ''), /139.*SIGSEGV/);
+assert.equal(context.describeRuntimeError(7, ''), '退出码 7');
+const diffMulti = context.buildWaDiffBlocks('10\n20\n30', '10\n99\n30', 'tokens');
+assert.equal(diffMulti.firstDiff, 1);
+assert.match(diffMulti.actualHtml, /!2/);
+const diffMissing = context.buildWaDiffBlocks('1\n2', '1', 'text');
+assert.equal(diffMissing.firstDiff, 1);
+assert.match(diffMissing.actualHtml, /缺少此行/);
+const cachedRep = context.renderJudgeReport({status:'WA',cached:true,compileMs:0,maxTimeMs:3,passed:0,total:1,results:[{index:0,status:'WA',timeMs:3,difference:2,expected:'1\n2',stdout:'1\n9',stderr:''}]}, false, 'tokens');
+assert.match(cachedRep.html, /已复用编译缓存/);
+assert.deepEqual(Array.from(cachedRep.payloads), ['1\n9']);
+console.log('Offline C++14 judge rules, RE decoder, WA diff, edge cases and static mode passed.');
 
 const compiler = process.env.CXX;
 if(compiler){

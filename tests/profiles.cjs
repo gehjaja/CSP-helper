@@ -737,12 +737,15 @@ async function importData(page,data) {
       assert.equal(await page.evaluate(()=>document.activeElement.id),'studyCode');
       assert.equal(await page.evaluate(()=>{const e=document.querySelector('#studyCode');return e.value.slice(e.selectionStart,e.selectionEnd).trim()}),'broken_symbol;');
 
-      // WA with cerr debug output (verifies expected vs actual diff, cerr display, and zero mobile overflow at 320px)
+      // WA with cerr debug output (verifies line-level WA diff, copy output button, cerr display, and zero mobile overflow at 320px)
       await page.fill('#studyCode', '#include <iostream>\nusing namespace std;\nint main(){ cerr << "dbg=42\\n"; cout << 0 << "\\n"; return 0; }');
       await page.click('[data-run-cpp]');
       await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent));
       assert.match(await page.textContent('.cpp-judge-report'), /期望输出/);
+      assert.ok(await page.locator('.cpp-judge-report .judge-line-first').count()>=2);
       assert.match(await page.textContent('.cpp-judge-report'), /dbg=42/);
+      await page.locator('.cpp-judge-report [data-copy-payload]').first().click();
+      await page.waitForFunction(()=>document.querySelector('.cpp-judge-report [data-copy-payload]').hasAttribute('data-copied'));
       await page.setViewportSize({width:320,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'judge WA overflow at 320px');
 
@@ -753,16 +756,18 @@ async function importData(page,data) {
       await page.click('[data-run-custom-cpp]');
       await page.waitForFunction(()=>document.querySelector('.custom-judge-output').dataset.state==='warn');
       assert.match(await page.textContent('.custom-judge-output'),/第 1 项/);
+      assert.match(await page.textContent('.custom-judge-output'),/已复用编译缓存/);
       await page.selectOption('#judgeSample','0');
       assert.equal(await page.inputValue('#customJudgeInput'),bank.byId(41).samples[0].in);
       assert.match(await page.textContent('.custom-judge-output'),/重新运行/);
       await page.fill('#customJudgeExpected','');
       await page.click('.custom-judge summary');
 
-      // RE
-      await page.fill('#studyCode', 'int main(){ return 3; }');
+      // RE with POSIX signal explanation
+      await page.fill('#studyCode', '#include <cstdlib>\nint main(){ std::abort(); }');
       await page.click('[data-run-cpp]');
       await page.waitForFunction(()=>/RE · 运行错误/.test(document.querySelector('.cpp-judge-report').textContent));
+      assert.match(await page.textContent('.cpp-judge-report'), /SIGABRT|异常中止/);
 
       // TLE with large (>16KB) unread stdin (verifies no stdin pipe deadlock & clean process-group kill)
       const tleRes = await page.evaluate(async () => runLocalJudge('int main(){ while(true){} }', [{in:'1 '.repeat(10000), out:''}], 600));
@@ -773,17 +778,20 @@ async function importData(page,data) {
       assert.equal(truncRes.status, 'OLE');
       assert.match(truncRes.results[0].stdout, /已截断至 64 KB/);
 
-      // AC with Q41 reference C++14 solution
+      // AC with Q41 reference C++14 solution triggered via Ctrl+Enter shortcut
       await page.fill('#studyCode', bank.byId(41).code);
-      await page.click('[data-run-cpp]');
+      await page.focus('#studyCode');
+      await page.keyboard.press('Control+Enter');
       await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent));
       assert.match(await page.textContent('.cpp-judge-report'), /样例通过 2 \/ 2/);
 
-      // Custom stdin execution (OK + RE exit code display)
+      // Custom stdin execution via Ctrl+Enter (reuses compile cache + OK + RE exit code display)
       await page.click('.custom-judge summary');
       await page.fill('#customJudgeInput', '3\n2 4 2');
-      await page.click('[data-run-custom-cpp]');
+      await page.focus('#customJudgeInput');
+      await page.keyboard.press('Control+Enter');
       await page.waitForFunction(()=>/运行完成/.test(document.querySelector('.custom-judge-output').textContent));
+      assert.match(await page.textContent('.custom-judge-output'), /已复用编译缓存/);
       assert.match(await page.textContent('.custom-judge-output'), /6/);
       await page.fill('#customJudgeExpected','6');
       assert.match(await page.textContent('.custom-judge-output'), /重新运行/);

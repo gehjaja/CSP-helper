@@ -491,6 +491,151 @@ function judgeTone(status){
   return ["WA","TLE","OLE","SKIP","INPUT_ERROR"].includes(status) ? "warn" : "bad";
 }
 
+const POSIX_SIGNAL_HINTS = {
+  SIGSEGV: "段错误 / 非法内存访问（常见原因：数组越界、空指针解引用或递归爆栈）",
+  SIGFPE: "算术异常（常见原因：整数除以 0 或取模 0）",
+  SIGABRT: "程序异常中止（常见原因：assert 失败或未捕获 STL 异常）",
+  SIGBUS: "总线错误 / 非法内存访问",
+  SIGKILL: "进程被系统强制终止（常见原因：内存超限 OOM）",
+  SIGILL: "非法指令"
+};
+
+const WIN_STATUS_HINTS = {
+  0xC00000FD: "栈溢出（常见原因：递归过深或函数内局部数组过大）",
+  0xC0000005: "访问越界 / 空指针解引用（ACCESS_VIOLATION）",
+  0xC0000094: "整数除以 0 或取模 0（INT_DIVIDE_BY_ZERO）",
+  0xC0000095: "整数算术溢出（如 INT_MIN / -1）",
+  0xC0000409: "栈缓冲区溢出或程序异常中止",
+  0xC000001D: "非法指令"
+};
+
+const EXIT_SIGNAL_MAP = { 134: "SIGABRT", 136: "SIGFPE", 137: "SIGKILL", 139: "SIGSEGV" };
+
+function describeRuntimeError(exitCode, signal){
+  const sig = signal ? String(signal).toUpperCase() : "";
+  if(sig){
+    const hint = POSIX_SIGNAL_HINTS[sig];
+    return "信号 " + sig + (hint ? " · " + hint : "");
+  }
+  const num = Number(exitCode);
+  if(exitCode !== null && exitCode !== undefined && exitCode !== "" && Number.isFinite(num)){
+    const u32 = num >>> 0;
+    if(WIN_STATUS_HINTS[u32]){
+      const hex = "0x" + u32.toString(16).toUpperCase().padStart(8, "0");
+      return "退出码 " + hex + " · " + WIN_STATUS_HINTS[u32];
+    }
+    if(EXIT_SIGNAL_MAP[num]){
+      const mapped = EXIT_SIGNAL_MAP[num];
+      return "退出码 " + num + "（" + mapped + "）· " + POSIX_SIGNAL_HINTS[mapped];
+    }
+    return "退出码 " + num;
+  }
+  return "退出码 未知";
+}
+
+function splitDiffLines(text, exactText){
+  const norm = String(text || "").replace(/\r\n?/g, "\n").replace(exactText ? /\n$/ : /\n+$/, "");
+  return norm === "" ? [] : norm.split("\n");
+}
+
+function renderDiffPreHtml(lines, diffSet, firstDiff, missingLabel){
+  const rows = [];
+  const total = Math.max(lines.length, firstDiff >= 0 ? firstDiff + 1 : 0);
+  for(let i = 0; i < total; i++){
+    const hasLine = i < lines.length;
+    if(!hasLine && i !== firstDiff) continue;
+    const isDiff = diffSet.has(i);
+    const isFirst = i === firstDiff;
+    const cls = "judge-line" +
+      (isDiff ? " judge-line-diff" : "") +
+      (isFirst ? " judge-line-first" : "") +
+      (!hasLine ? " judge-line-missing" : "");
+    const lnLabel = (isDiff ? "!" : "") + (i + 1);
+    const content = hasLine
+      ? (lines[i] !== "" ? cppEscapeHtml(lines[i]) : " ")
+      : cppEscapeHtml(missingLabel);
+    rows.push('<span class="' + cls + '"><span class="judge-ln" aria-hidden="true">' + lnLabel + '</span><span class="judge-lc">' + content + '</span></span>');
+  }
+  return '<pre class="judge-pre judge-pre-diff">' + rows.join("") + '</pre>';
+}
+
+function buildWaDiffBlocks(expected, actual, compare){
+  const exactText = compare === "text";
+  const expLines = splitDiffLines(expected, exactText);
+  const actRaw = String(actual || "");
+  if(actRaw === ""){
+    return {
+      firstDiff: 0,
+      expectedHtml: expLines.length && expLines.length <= 200
+        ? renderDiffPreHtml(expLines, new Set([0]), 0, "")
+        : '<pre class="judge-pre">' + cppEscapeHtml(expected || "（无输出）") + '</pre>',
+      actualHtml: '<pre class="judge-pre">（无输出）</pre>'
+    };
+  }
+  const actLines = splitDiffLines(actRaw, exactText);
+  const maxLines = Math.max(expLines.length, actLines.length);
+  const diffSet = new Set();
+  let firstDiff = -1;
+  for(let i = 0; i < maxLines; i++){
+    const rawE = i < expLines.length ? expLines[i] : null;
+    const rawA = i < actLines.length ? actLines[i] : null;
+    const cmpE = rawE === null ? null : (exactText ? rawE : rawE.replace(/[ \t]+$/, ""));
+    const cmpA = rawA === null ? null : (exactText ? rawA : rawA.replace(/[ \t]+$/, ""));
+    if(cmpE !== cmpA){
+      diffSet.add(i);
+      if(firstDiff === -1) firstDiff = i;
+    }
+  }
+  if(maxLines > 200 || firstDiff === -1){
+    return {
+      firstDiff,
+      expectedHtml: '<pre class="judge-pre">' + cppEscapeHtml(expected || "（无输出）") + '</pre>',
+      actualHtml: '<pre class="judge-pre">' + cppEscapeHtml(actRaw) + '</pre>'
+    };
+  }
+  return {
+    firstDiff,
+    expectedHtml: renderDiffPreHtml(expLines, diffSet, firstDiff, "（此处无期望行）"),
+    actualHtml: renderDiffPreHtml(actLines, diffSet, firstDiff, "（缺少此行）")
+  };
+}
+
+function judgeCopyButtonHtml(payloadIdx, label, srContext){
+  return '<span class="copy">' +
+    '<button type="button" class="copy-button judge-mini-copy" data-copy-payload="' + payloadIdx + '">' +
+      '<svg class="copy-ico copy-ico-default" aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>' +
+      '<svg class="copy-ico copy-ico-done" aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>' +
+      '<span>' + cppEscapeHtml(label) + (srContext ? '<span class="visually-hidden">' + cppEscapeHtml(srContext) + '</span>' : '') + '</span>' +
+    '</button>' +
+    '<span class="copy-tip" role="status"></span>' +
+  '</span>';
+}
+
+async function copyJudgePayload(button, text){
+  if(!text){
+    if(typeof toast === "function") toast("没有可复制的内容");
+    return;
+  }
+  let ok = false;
+  try{
+    if(typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }else if(typeof legacyCopy === "function"){
+      ok = legacyCopy(text);
+    }
+  }catch{
+    try{
+      if(typeof legacyCopy === "function") ok = legacyCopy(text);
+    }catch{}
+  }
+  if(typeof reportCopy === "function"){
+    reportCopy(button, ok);
+  }else if(typeof toast === "function"){
+    toast(ok ? "已复制内容" : "复制失败");
+  }
+}
+
 function judgeDifference(row, compare){
   if(!Number.isInteger(row.difference) || row.difference < 1) return "";
   const byLine = compare === "text";
@@ -508,23 +653,36 @@ function judgeDifference(row, compare){
   return '<div class="judge-difference">' + cppEscapeHtml(hint) + '</div>';
 }
 
-function renderJudgeReportHtml(data, isCustom, compare){
+function renderJudgeReport(data, isCustom, compare){
+  const payloads = [];
+  const addPayload = text => {
+    const idx = payloads.length;
+    payloads.push(String(text || ""));
+    return idx;
+  };
   const st = data.status || "SYSTEM_ERROR";
   const title = isCustom && st === "AC" ? "AC · 自定义输出符合预期" : (JUDGE_BADGE_LABELS[st] || st);
   const timeoutSec = (Number(data.timeoutMs) || 2000) / 1000;
   const metaParts = [];
   if(!isCustom && data.results?.length) metaParts.push("样例通过 " + data.passed + " / " + data.total);
-  if(data.compileMs > 0) metaParts.push("编译 " + data.compileMs + " ms");
+  if(data.cached) metaParts.push("已复用编译缓存");
+  else if(data.compileMs > 0) metaParts.push("编译 " + data.compileMs + " ms");
   if(data.results?.length) metaParts.push("最大耗时 " + data.maxTimeMs + " ms");
-  const block = (label, content) => '<div class="judge-io-block"><span>' + cppEscapeHtml(label) + '</span>' +
-    '<pre class="judge-pre">' + cppEscapeHtml(content || "（无输出）") + '</pre></div>';
+  const block = (label, content, copyLabel, copyContext) => {
+    const hasContent = Boolean(content);
+    const copyBtn = (copyLabel && hasContent)
+      ? judgeCopyButtonHtml(addPayload(content), copyLabel, copyContext)
+      : "";
+    return '<div class="judge-io-block"><div class="judge-io-head"><span>' + cppEscapeHtml(label) + '</span>' + copyBtn + '</div>' +
+      '<pre class="judge-pre">' + cppEscapeHtml(content || "（无输出）") + '</pre></div>';
+  };
   let html = '<div class="judge-head">' +
     '<span class="judge-badge judge-' + judgeTone(st) + '">' + cppEscapeHtml(title) + '</span>' +
     (metaParts.length ? '<span class="judge-meta">' + cppEscapeHtml(metaParts.join(" · ")) + '</span>' : '') +
     '</div>';
   if(data.compileOutput){
     if(["INPUT_ERROR", "SYSTEM_ERROR", "NO_COMPILER"].includes(st)){
-      return html + '<div class="judge-message">' + cppEscapeHtml(data.compileOutput) + '</div>';
+      return { html: html + '<div class="judge-message">' + cppEscapeHtml(data.compileOutput) + '</div>', payloads };
     }
     if(st === "CE"){
       const diagnostic = data.compileOutput.match(/^main\.cpp:(\d+)(?::\d+)?:\s*(?:fatal )?error\b/m)
@@ -532,20 +690,25 @@ function renderJudgeReportHtml(data, isCustom, compare){
       if(diagnostic) html += '<button type="button" class="btn-tool judge-action" data-jump-line="' +
         diagnostic[1] + '">定位到第 ' + diagnostic[1] + ' 行</button>';
     }
-    html += block(st === "CE" ? "编译器输出" : "编译器警告（-Wall -Wextra）", data.compileOutput);
+    const diagLabel = st === "CE" ? "编译器输出" : "编译器警告（-Wall -Wextra）";
+    html += block(diagLabel, data.compileOutput, "复制信息", "（" + diagLabel + "）");
   }
-  if(!data.results?.length) return html;
-  return html + '<div class="judge-cases">' + data.results.map(r => {
+  if(!data.results?.length) return { html, payloads };
+  html += '<div class="judge-cases">' + data.results.map(r => {
     const index = Number(r.index) || 0;
     const name = isCustom ? "自定义输入" : ("样例 " + (index + 1));
     let detail = "";
     if(r.status === "WA"){
+      const diff = buildWaDiffBlocks(r.expected || "", r.stdout || "", compare);
+      const copyBtn = r.stdout ? judgeCopyButtonHtml(addPayload(r.stdout), "复制输出", "（" + name + "实际输出）") : "";
       detail += judgeDifference(r, compare) + '<div class="judge-diff-grid">' +
-        block("期望输出", r.expected) + block("实际输出", r.stdout) + '</div>';
+        '<div class="judge-io-block"><div class="judge-io-head"><span>期望输出</span></div>' + diff.expectedHtml + '</div>' +
+        '<div class="judge-io-block"><div class="judge-io-head"><span>实际输出</span>' + copyBtn + '</div>' + diff.actualHtml + '</div>' +
+      '</div>';
     }else{
       if(r.status === "TLE") detail += '<div class="judge-message">超过 ' + timeoutSec + ' 秒时间限制，进程已终止。</div>';
-      if(r.status === "RE") detail += '<div class="judge-message">退出码 ' + cppEscapeHtml(String(r.exitCode ?? "未知")) + '</div>';
-      if(isCustom || r.status === "OLE") detail += block("程序输出（stdout）", r.stdout);
+      if(r.status === "RE") detail += '<div class="judge-message">' + cppEscapeHtml(describeRuntimeError(r.exitCode, r.signal)) + '</div>';
+      if(isCustom || r.status === "OLE") detail += block("程序输出（stdout）", r.stdout, "复制输出", "（" + name + "程序输出）");
     }
     if(r.stderr) detail += block(r.status === "SKIP" ? "跳过原因" : "标准错误（stderr / cerr）", r.stderr);
     if(!isCustom && r.status !== "AC"){
@@ -556,6 +719,11 @@ function renderJudgeReportHtml(data, isCustom, compare){
       '<span class="judge-case-right"><span class="judge-pill judge-' + judgeTone(r.status) + '">' + cppEscapeHtml(r.status) + '</span>' +
       '<span class="judge-time">' + cppEscapeHtml(String(r.timeMs)) + ' ms</span></span></div>' + detail + '</div>';
   }).join("") + '</div>';
+  return { html, payloads };
+}
+
+function renderJudgeReportHtml(data, isCustom, compare){
+  return renderJudgeReport(data, isCustom, compare).html;
 }
 
 function mountCppTools(q, mount){
@@ -572,7 +740,7 @@ function mountCppTools(q, mount){
   }[compare];
   mount.innerHTML =
     '<div class="runner-bar">' +
-      '<button type="button" class="btn-tool primary" data-run-cpp hidden>▶ 本地编译测样例</button>' +
+      '<button type="button" class="btn-tool primary" data-run-cpp aria-keyshortcuts="Control+Enter Meta+Enter" hidden>▶ 本地编译测样例</button>' +
       '<button type="button" class="btn-tool primary" data-lint-cpp>C++ 常见坑点自检</button>' +
       '<button type="button" class="btn-tool" data-copy-oj>复制代码并去 OJ ↗</button>' +
       '<button type="button" class="btn-tool" data-open-stl>C++ / STL 速查</button>' +
@@ -589,9 +757,9 @@ function mountCppTools(q, mount){
           '<label>标准输入（stdin）<textarea id="customJudgeInput" rows="3" spellcheck="false" placeholder="输入测试数据"></textarea></label>' +
           '<label>期望输出（可选）<textarea id="customJudgeExpected" rows="3" spellcheck="false" placeholder="留空只看运行结果"></textarea></label>' +
         '</div>' +
-        '<div class="judge-meta">' + rule + '。调试数据仅保留在本页。</div>' +
+        '<div class="judge-meta">' + rule + '。调试数据仅保留在本页。<span class="kbd-hint">按 Ctrl+Enter 快捷运行。</span></div>' +
         '<div class="runner-bar" style="margin:8px 0 0">' +
-          '<button type="button" class="btn-tool primary" data-run-custom-cpp>▶ 编译并运行自定义输入</button>' +
+          '<button type="button" class="btn-tool primary" data-run-custom-cpp aria-keyshortcuts="Control+Enter Meta+Enter">▶ 编译并运行自定义输入</button>' +
         '</div>' +
         '<div class="cpp-judge-report custom-judge-output" aria-live="polite" hidden></div>' +
       '</div>' +
@@ -612,7 +780,9 @@ function mountCppTools(q, mount){
   const customReport = mount.querySelector(".custom-judge-output");
   const report = mount.querySelector(".cpp-lint-report");
 
+  const reportPayloads = new WeakMap();
   let busy = false;
+  let judgeReady = false;
   function setBusy(flag){
     busy = flag;
     if(runBtn) runBtn.disabled = flag;
@@ -623,9 +793,10 @@ function mountCppTools(q, mount){
   function showJudgeStatus(info){
     if(!current()) return;
     if(info.available){
+      judgeReady = true;
       const label = info.bundled ? "离线内置 g++ 已就绪" : "本机 C++14 编译器已就绪";
       statusBar.innerHTML = '<span><i class="judge-dot ok" aria-hidden="true"></i>' +
-        cppEscapeHtml(label + " · " + rule) + '</span>' +
+        cppEscapeHtml(label + " · " + rule) + '<span class="kbd-hint"> · Ctrl+Enter 快捷评测</span></span>' +
         '<span>仅运行可信代码，程序可访问本机文件。样例通过不计入 OJ 成绩。</span>';
       statusBar.title = info.version;
       if(hasSamples){
@@ -635,8 +806,10 @@ function mountCppTools(q, mount){
       customDetails.hidden = false;
       if(hasSamples && !customInput.value) customInput.value = samples[0].in;
     }else if(!info.staticMode && info.hint){
+      judgeReady = false;
       statusBar.innerHTML = '<span><i class="judge-dot warn" aria-hidden="true"></i>' + cppEscapeHtml(info.hint) + '</span>';
     }else{
+      judgeReady = false;
       statusBar.innerHTML = '<span><i class="judge-dot muted" aria-hidden="true"></i>网页练习可写代码并前往 OJ。使用 Windows 离线版或在本机运行 <code>npm run oj</code> 可开启本地 C++14 评测。</span>';
     }
     if(!info.available && location.protocol === "http:" && ["127.0.0.1", "localhost"].includes(location.hostname)){
@@ -676,10 +849,26 @@ function mountCppTools(q, mount){
   };
   for(const field of [customInput, customExpected]){
     field.addEventListener("input", () => invalidate(customReport, "调试数据"));
+    field.addEventListener("keydown", e => {
+      if((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+        if(!judgeReady || busy || !current()) return;
+        e.preventDefault();
+        run(true);
+      }
+    });
   }
   mount.onclick = event => {
-    const button = event.target.closest("[data-jump-line], [data-debug-sample]");
+    const button = event.target.closest("[data-jump-line], [data-debug-sample], [data-copy-payload]");
     if(!button || !current()) return;
+    if(button.hasAttribute("data-copy-payload")){
+      const box = button.closest(".cpp-judge-report");
+      const list = box ? reportPayloads.get(box) : null;
+      const idx = Number(button.dataset.copyPayload);
+      if(Array.isArray(list) && Number.isInteger(idx) && idx >= 0 && idx < list.length){
+        copyJudgePayload(button, list[idx]);
+      }
+      return;
+    }
     if(button.hasAttribute("data-debug-sample")){
       loadSample(Number(button.dataset.debugSample));
       return;
@@ -702,7 +891,9 @@ function mountCppTools(q, mount){
     const code = editor.value;
     const show = data => {
       target.dataset.state = judgeTone(data.status);
-      target.innerHTML = renderJudgeReportHtml(data, isCustom, compare);
+      const rendered = renderJudgeReport(data, isCustom, compare);
+      reportPayloads.set(target, rendered.payloads);
+      target.innerHTML = rendered.html;
     };
     target.hidden = false;
     delete target.dataset.stale;
@@ -736,6 +927,19 @@ function mountCppTools(q, mount){
   }
   runBtn.onclick = () => run(false);
   customRunBtn.onclick = () => run(true);
+
+  editor.addEventListener("keydown", e => {
+    if((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+      if(!judgeReady || busy || !current()) return;
+      e.preventDefault();
+      if(hasSamples && !runBtn.hidden){
+        run(false);
+      }else if(!customDetails.hidden){
+        customDetails.open = true;
+        run(true);
+      }
+    }
+  });
 
   lintBtn.onclick = () => {
     const res = lintCppCode(editor.value, q);
