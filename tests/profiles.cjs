@@ -728,14 +728,26 @@ async function importData(page,data) {
       await page.waitForSelector('[data-run-cpp]:not([hidden])');
       assert.match(await page.textContent('[data-judge-status]'), /已就绪/);
 
-      // CE
-      await page.fill('#studyCode', 'int main(){\n  broken_symbol;\n}');
+      // CE with multiple errors + live cursor readout + Ctrl+/ comment toggle
+      await page.fill('#studyCode', 'int main(){\n  broken_symbol;\n  other_err;\n}');
       await page.click('[data-run-cpp]');
       await page.waitForFunction(()=>/CE · 编译错误/.test(document.querySelector('.cpp-judge-report').textContent));
 
       await page.click('[data-jump-line="2"]');
       assert.equal(await page.evaluate(()=>document.activeElement.id),'studyCode');
       assert.equal(await page.evaluate(()=>{const e=document.querySelector('#studyCode');return e.value.slice(e.selectionStart,e.selectionEnd).trim()}),'broken_symbol;');
+      assert.match(await page.textContent('#studyCodePos'), /第 2 行/);
+      assert.ok(await page.locator('.cpp-judge-report [data-jump-line="3"]').count()===1, 'second error line jump button should appear');
+      await page.keyboard.press('Control+/');
+      assert.match(await page.inputValue('#studyCode'), /\/\/ broken_symbol;/);
+      await page.keyboard.press('Control+/');
+      assert.doesNotMatch(await page.inputValue('#studyCode'), /\/\/ broken_symbol;/);
+
+      // Compiler warning jump button on non-CE run (-Wall -Wextra)
+      await page.fill('#studyCode', '#include <iostream>\nusing namespace std;\nint main(){\n  int unused_var = 1;\n  cout << 0 << "\\n";\n  return 0;\n}');
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent));
+      assert.match(await page.textContent('.cpp-judge-report'), /定位警告第 4 行/);
 
       // WA with cerr debug output (verifies line-level WA diff, copy output button, cerr display, and zero mobile overflow at 320px)
       await page.fill('#studyCode', '#include <iostream>\nusing namespace std;\nint main(){ cerr << "dbg=42\\n"; cout << 0 << "\\n"; return 0; }');
@@ -911,6 +923,26 @@ async function importData(page,data) {
       assert.equal(await page.textContent('.custom-judge-output'),'');
       await select(page,previous);
       assert.doesNotMatch(JSON.stringify((await read(page)).db),/private-debug-input/);
+
+      // Custom programming question with compare="text" enforces exact space matching
+      await go(page, 'custom');
+      await page.fill('#cfProgTitle', '排版空格自定义题');
+      await page.selectOption('#cfProgCompare', 'text');
+      await page.fill('#cfProgDesc', '输出带双空格的字符串');
+      await page.locator('[data-sample-in]').first().fill('1');
+      await page.locator('[data-sample-out]').first().fill('  a  b');
+      await page.click('#customSubmitBtn');
+      assert.match(await page.textContent('#customListBox'), /按行精确比对/);
+      await page.locator('#customListBox [data-custom-open]').last().click();
+      await page.waitForSelector('[data-run-cpp]:not([hidden])');
+      assert.match(await page.textContent('[data-judge-status]'), /按行比对，保留空格/);
+      await page.fill('#studyCode', '#include <iostream>\nint main(){ std::cout << "  a b\\n"; }');
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/WA · 输出不匹配/.test(document.querySelector('.cpp-judge-report').textContent));
+      assert.match(await page.textContent('.cpp-judge-report'), /第 1 行/);
+      await page.fill('#studyCode', '#include <iostream>\nint main(){ std::cout << "  a  b\\n"; }');
+      await page.click('[data-run-cpp]');
+      await page.waitForFunction(()=>/AC · 样例全部通过/.test(document.querySelector('.cpp-judge-report').textContent));
 
       // Local sample pass must NOT inflate home OJ AC KPI
       await go(page, 'home');

@@ -164,6 +164,74 @@ int main() {
     return 0;
 }
 `
+  },
+  bit: {
+    label: "树状数组 BIT（单点加 / 区间和）",
+    code:
+`#include <bits/stdc++.h>
+using namespace std;
+
+struct BIT {
+    int n;
+    vector<long long> tr;
+    explicit BIT(int n) : n(n), tr(n + 1, 0) {}
+    void add(int idx, long long delta) {
+        for (; idx <= n; idx += idx & -idx) tr[idx] += delta;
+    }
+    long long sum(int idx) const {
+        long long res = 0;
+        for (; idx > 0; idx -= idx & -idx) res += tr[idx];
+        return res;
+    }
+    long long rangeSum(int l, int r) const {
+        return l > r ? 0 : sum(r) - sum(l - 1);
+    }
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    return 0;
+}
+`
+  },
+  bfs: {
+    label: "BFS 网格最短路（四方向搜索）",
+    code:
+`#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n, m;
+    if (!(cin >> n >> m)) return 0;
+    vector<string> grid(n);
+    for (int i = 0; i < n; ++i) cin >> grid[i];
+
+    vector<vector<int>> dist(n, vector<int>(m, -1));
+    queue<pair<int, int>> q;
+    dist[0][0] = 0;
+    q.push({0, 0});
+    const int dx[4] = {-1, 1, 0, 0};
+    const int dy[4] = {0, 0, -1, 1};
+    while (!q.empty()) {
+        auto cur = q.front(); q.pop();
+        int x = cur.first, y = cur.second;
+        for (int d = 0; d < 4; ++d) {
+            int nx = x + dx[d], ny = y + dy[d];
+            if (nx < 0 || nx >= n || ny < 0 || ny >= m) continue;
+            if (grid[nx][ny] == '#' || dist[nx][ny] != -1) continue;
+            dist[nx][ny] = dist[x][y] + 1;
+            q.push({nx, ny});
+        }
+    }
+    cout << dist[n - 1][m - 1] << '\\n';
+    return 0;
+}
+`
   }
 };
 
@@ -277,6 +345,75 @@ function stripCppCommentsAndStrings(code){
     .replace(/'(?:\\.|[^'\\])*'/g, "''");
 }
 
+function evalSimpleDim(rawExpr){
+  const expr = String(rawExpr || "").replace(/[_\s']/g, "");
+  if(!expr) return NaN;
+  if(/^\d+(?:e[+-]?\d+)?$/i.test(expr)) return Number(expr);
+  const addMatch = expr.match(/^(\d+(?:e[+-]?\d+)?)\+(\d+)$/i);
+  if(addMatch) return Number(addMatch[1]) + Number(addMatch[2]);
+  return NaN;
+}
+
+function findLargeLocalArray(clean){
+  const stack = [];
+  let fnBuf = "";
+  for(let i = 0; i < clean.length; i++){
+    const ch = clean[i];
+    if(ch === "{"){
+      const parent = stack.length ? stack[stack.length - 1] : "global";
+      if(parent === "fn"){
+        stack.push("fn");
+        fnBuf += "{";
+      }else{
+        const before = clean.slice(Math.max(0, i - 160), i);
+        const header = before.slice(Math.max(before.lastIndexOf(";"), before.lastIndexOf("}"), before.lastIndexOf("{")) + 1).trim();
+        if(/^(?:template\s*<[^>]*>\s*)?(?:struct|class|union|namespace|enum)\b/.test(header)){
+          stack.push("type");
+        }else if(/\)\s*(?:const|noexcept|override|final|\s)*(?::[^{]*)?$/.test(header)){
+          stack.push("fn");
+          fnBuf += "{";
+        }else{
+          stack.push(parent);
+        }
+      }
+    }else if(ch === "}"){
+      const popped = stack.pop();
+      if(popped === "fn") fnBuf += "}";
+    }else if(stack.length && stack[stack.length - 1] === "fn"){
+      fnBuf += ch;
+    }
+  }
+  const arrRegex = /(?:^|[;{}])\s*(static\s+)?(?:int|long\s+long|double|float|char|bool)\s+[A-Za-z_]\w*((?:\s*\[[^\]\n]+\])+)/g;
+  let m;
+  while((m = arrRegex.exec(fnBuf)) !== null){
+    if(m[1]) continue;
+    const dims = Array.from(m[2].matchAll(/\[([^\]\n]+)\]/g)).map(d => evalSimpleDim(d[1]));
+    if(!dims.length || dims.some(n => !Number.isFinite(n) || n <= 0)) continue;
+    const total = dims.reduce((a, b) => a * b, 1);
+    if(total >= 100000){
+      return m[2].replace(/\s+/g, "");
+    }
+  }
+  return "";
+}
+
+function hasNonStrictSortComparator(clean){
+  const re = /\bsort\s*\([\s\S]{0,160}\[[^\]]*\]\s*\(\s*(?:const\s+)?[A-Za-z_][\w:<>,\s]*?&?\s*([A-Za-z_]\w*)\s*,\s*(?:const\s+)?[A-Za-z_][\w:<>,\s]*?&?\s*([A-Za-z_]\w*)\s*\)\s*(?:->\s*bool\s*)?\{([^{}]{0,260})\}/g;
+  let m;
+  while((m = re.exec(clean)) !== null){
+    const p1 = m[1], p2 = m[2], body = m[3];
+    const retRe = /\breturn\s+([^;?:]+);/g;
+    let rm;
+    while((rm = retRe.exec(body)) !== null){
+      const expr = rm[1];
+      if(/(?:<=|>=)/.test(expr) && new RegExp("\\b" + p1 + "\\b").test(expr) && new RegExp("\\b" + p2 + "\\b").test(expr)){
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function lintCppCode(code, q){
   const raw = String(code || "");
   if(!raw.trim()){
@@ -296,28 +433,29 @@ function lintCppCode(code, q){
   }
 
   const usesIostream = /\b(?:cin|cout)\b/.test(clean);
-  if(usesIostream && !/sync_with_stdio\s*\(\s*(?:false|0)\s*\)/.test(clean)){
+  const closedSync = /sync_with_stdio\s*\(\s*(?:false|0)\s*\)/.test(clean);
+  if(usesIostream && !closedSync){
     items.push({level: "tip", title: "cin / cout 未关闭流同步", detail: "数据量 ≥ 10^5 时建议加上 ios::sync_with_stdio(false); cin.tie(nullptr); 防止 TLE。"});
+  }
+  if(closedSync && /\b(?:scanf|printf|getchar|putchar|puts|fgets)\s*\(/.test(clean)){
+    items.push({level: "warn", title: "关闭流同步后混用 cin/cout 与 scanf/printf", detail: "ios::sync_with_stdio(false) 后不可与 C 风格 I/O 混用，否则会出现输出乱序或丢数据；请统一用 cin/cout 或统一用 scanf/printf。"});
   }
   if(/\bendl\b/.test(clean)){
     items.push({level: "warn", title: "检测到 endl 刷新输出缓冲", detail: "循环中使用 endl 会频繁刷新缓冲区导致 TLE，建议改为 '\\n'。"});
   }
 
-  // 检查函数内局部大数组（可能导致栈溢出 RE；跳过 static 静态存储数组）
-  const mainPos = clean.search(/\bint\s+main\s*\(/);
-  if(mainPos !== -1){
-    const body = clean.slice(mainPos);
-    const arrRegex = /(?:^|[;{}])\s*(static\s+)?(?:int|long\s+long|double|float|char|bool)\s+[A-Za-z_]\w*\s*\[([^\]]+)\]/g;
-    let m;
-    while((m = arrRegex.exec(body)) !== null){
-      if(m[1]) continue;
-      const expr = m[2].replace(/[_\s']/g, "");
-      const num = Number(expr);
-      if(Number.isFinite(num) && num >= 100000){
-        items.push({level: "warn", title: "函数内开了较大局部数组 [" + m[2].trim() + "]", detail: "局部数组分配在栈上容易爆栈（RE），建议移到全局作用域或改用 std::vector。"});
-        break;
-      }
-    }
+  // 检查 C++17 专属语法（CCF CSP 官方为 C++14）
+  if(/\bauto\s*(?:&{1,2}\s*)?\[[^\]\n]+\]/.test(clean)){
+    items.push({level: "warn", title: "检测到 C++17 结构化绑定 auto [...]", detail: "CCF CSP 评测标准为 C++14，不支持 auto [a, b] 写法；请改用 pair.first / pair.second 或 std::tie(a, b)。"});
+  }
+  if(/\bstd::(?:gcd|lcm)\s*\(/.test(clean)){
+    items.push({level: "warn", title: "std::gcd / std::lcm 属于 C++17", detail: "C++14 中不存在 std::gcd / std::lcm；在 GCC C++14 下可使用 __gcd(a, b) 或手写辗转相除函数。"});
+  }
+
+  // 检查函数内局部大数组（支持一维与二维，覆盖 main 及辅助函数；跳过全局、结构体与 static 数组）
+  const bigArr = findLargeLocalArray(clean);
+  if(bigArr){
+    items.push({level: "warn", title: "函数内开了较大局部数组 " + bigArr, detail: "局部数组分配在栈上容易爆栈（RE），建议移到全局作用域或改用 std::vector。"});
   }
 
   // 检查 64 位整数风险
@@ -340,6 +478,11 @@ function lintCppCode(code, q){
   // 混用 cin >> 和 getline
   if(/\bcin\s*>>/.test(clean) && /\bgetline\s*\(/.test(clean) && !/\b(?:ws|ignore)\b/.test(clean)){
     items.push({level: "warn", title: "混用 cin >> 与 getline 未清理换行", detail: "cin >> 不会吞掉行尾 '\\n'，后续首次 getline 可能读到空串，建议加 cin >> ws 或 cin.ignore()。"});
+  }
+
+  // sort 自定义比较器非严格弱序（<= / >= 会导致越界崩溃）
+  if(hasNonStrictSortComparator(clean)){
+    items.push({level: "warn", title: "std::sort 比较器疑似使用了 <= 或 >=", detail: "C++ std::sort 要求严格弱序（相等元素必须返回 false），使用 <= 或 >= 在相等元素较多时会引发 RE。请改为 < 或 >。"});
   }
 
   // pow() 浮点精度坑
@@ -387,12 +530,18 @@ function openStlDialog(){
   }
 }
 
+const VALID_JUDGE_COMPARES = new Set(["auto", "tokens", "text", "abs1e-4", "abs0.1"]);
+
 function judgeComparison(q){
   // Numeric IDs belong to the built-in bank. Imported questions use up_* IDs.
-  if(q.id === 46) return "text";
-  if(q.id === 26) return "abs1e-4";
-  if(q.id === 28 || q.id === 32) return "abs0.1";
-  return typeof q.id === "number" ? "tokens" : "auto";
+  if(q && typeof q.id === "number"){
+    if(q.id === 46) return "text";
+    if(q.id === 26) return "abs1e-4";
+    if(q.id === 28 || q.id === 32) return "abs0.1";
+    return "tokens";
+  }
+  if(q && typeof q.compare === "string" && VALID_JUDGE_COMPARES.has(q.compare)) return q.compare;
+  return "auto";
 }
 
 let localJudgeProbePromise = null;
@@ -653,6 +802,28 @@ function judgeDifference(row, compare){
   return '<div class="judge-difference">' + cppEscapeHtml(hint) + '</div>';
 }
 
+function extractCompileDiagnostics(output){
+  if(!output) return [];
+  const diags = [];
+  const seen = new Set();
+  const re = /^main\.cpp:(\d+)(?::(\d+))?:\s*(?:fatal\s+)?(error|warning)\b/gm;
+  let m;
+  while((m = re.exec(output)) !== null){
+    const line = Number(m[1]);
+    const col = m[2] ? Number(m[2]) : 0;
+    const kind = m[3];
+    if(!line || seen.has(line)) continue;
+    seen.add(line);
+    diags.push({ line, col, kind });
+  }
+  if(!diags.length){
+    const fallback = output.match(/^main\.cpp:(\d+)(?::(\d+))?:/m);
+    if(fallback) diags.push({ line: Number(fallback[1]), col: fallback[2] ? Number(fallback[2]) : 0, kind: "error" });
+  }
+  diags.sort((a, b) => (a.kind === "error" ? 0 : 1) - (b.kind === "error" ? 0 : 1));
+  return diags.slice(0, 5);
+}
+
 function renderJudgeReport(data, isCustom, compare){
   const payloads = [];
   const addPayload = text => {
@@ -684,11 +855,15 @@ function renderJudgeReport(data, isCustom, compare){
     if(["INPUT_ERROR", "SYSTEM_ERROR", "NO_COMPILER"].includes(st)){
       return { html: html + '<div class="judge-message">' + cppEscapeHtml(data.compileOutput) + '</div>', payloads };
     }
-    if(st === "CE"){
-      const diagnostic = data.compileOutput.match(/^main\.cpp:(\d+)(?::\d+)?:\s*(?:fatal )?error\b/m)
-        || data.compileOutput.match(/^main\.cpp:(\d+):/m);
-      if(diagnostic) html += '<button type="button" class="btn-tool judge-action" data-jump-line="' +
-        diagnostic[1] + '">定位到第 ' + diagnostic[1] + ' 行</button>';
+    const diags = extractCompileDiagnostics(data.compileOutput);
+    if(diags.length){
+      html += '<div class="judge-diag-bar">' + diags.map((d, idx) => {
+        let btnText;
+        if(st === "CE" && idx === 0) btnText = "定位到第 " + d.line + " 行";
+        else if(st !== "CE" && idx === 0) btnText = "定位警告第 " + d.line + " 行";
+        else btnText = "第 " + d.line + " 行（" + (d.kind === "error" ? "错误" : "警告") + "）";
+        return '<button type="button" class="btn-tool judge-action" data-jump-line="' + d.line + '">' + btnText + '</button>';
+      }).join("") + '</div>';
     }
     const diagLabel = st === "CE" ? "编译器输出" : "编译器警告（-Wall -Wextra）";
     html += block(diagLabel, data.compileOutput, "复制信息", "（" + diagLabel + "）");
@@ -882,6 +1057,7 @@ function mountCppTools(q, mount){
     const lineHeight = parseFloat(getComputedStyle(editor).lineHeight);
     editor.scrollTop = Math.max(0, (line - 1) * lineHeight - editor.clientHeight / 3);
     editor.scrollIntoView({block:"center"});
+    editor.dispatchEvent(new Event("csp-cursor"));
   };
 
   async function run(isCustom){

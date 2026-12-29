@@ -40,6 +40,15 @@ const CUSTOM_PACK_EXAMPLE = {
   ]
 };
 
+const CUSTOM_COMPARE_MODES = ["auto", "tokens", "text", "abs1e-4", "abs0.1"];
+const CUSTOM_COMPARE_LABELS = {
+  auto: "自动（逐项，小数允许误差）",
+  tokens: "逐项精确比对",
+  text: "按行精确比对（保留空格）",
+  "abs1e-4": "浮点绝对误差 ≤ 0.0001",
+  "abs0.1": "浮点绝对误差 ≤ 0.1"
+};
+
 const CUSTOM_AI_PROMPT =
 `请按以下 JSON 题包格式，为我生成 5 道 CCF CSP 风格的 C++14 练习题（可含编程题 programs 和四选一选择题 choices），只输出合法 JSON：
 {
@@ -55,6 +64,7 @@ const CUSTOM_AI_PROMPT =
       "source": "来源（如 洛谷 Pxxxx / 自定义练习）",
       "sourceUrl": "https://...（选填，必须为 http/https 链接或留空）",
       "limit": "1 秒 · 256 MB",
+      "compare": "auto（选填：auto / tokens / text / abs1e-4 / abs0.1）",
       "desc": "完整题目描述（必填）",
       "input": "输入格式说明",
       "output": "输出格式说明",
@@ -137,6 +147,12 @@ function normalizeCustomProgram(raw, usedIds){
     if(!Number.isInteger(s) || s < 0 || s > 5) throw new Error("编程题「" + title + "」的 slot 须为 0~5 的整数");
     slot = s;
   }
+  let compare = "auto";
+  if(raw.compare !== undefined && raw.compare !== null && String(raw.compare).trim() !== ""){
+    const c = String(raw.compare).trim();
+    if(!CUSTOM_COMPARE_MODES.includes(c)) throw new Error("编程题「" + title + "」的 compare 须为 auto / tokens / text / abs1e-4 / abs0.1");
+    compare = c;
+  }
   const source = trimField(raw.source, 80) || "自定义题目";
   const limit = trimField(raw.limit, 80) || "1 秒 · 256 MB";
   const sourceUrl = normalizeHttpUrl(raw.sourceUrl, "编程题「" + title + "」的 sourceUrl");
@@ -149,20 +165,24 @@ function normalizeCustomProgram(raw, usedIds){
   if(raw.samples !== undefined){
     if(!Array.isArray(raw.samples)) throw new Error("编程题「" + title + "」的 samples 必须是数组");
     const seenIn = new Set();
+    const keepSpaces = compare === "text";
     raw.samples.forEach((s, idx) => {
       if(!s || typeof s !== "object") throw new Error("编程题「" + title + "」第 " + (idx + 1) + " 组样例格式无效");
-      const sin = String(s.in ?? "").replace(/\r\n/g, "\n").trim();
-      const sout = String(s.out ?? "").replace(/\r\n/g, "\n").trim();
-      if(!sin && !sout) return; // 跳过全空样例行
-      if(!sin || !sout) throw new Error("编程题「" + title + "」第 " + (idx + 1) + " 组样例输入和输出都不能为空");
-      if(seenIn.has(sin)) throw new Error("编程题「" + title + "」存在重复的样例输入");
-      seenIn.add(sin);
+      const rawIn = String(s.in ?? "").replace(/\r\n?/g, "\n");
+      const rawOut = String(s.out ?? "").replace(/\r\n?/g, "\n");
+      const sin = keepSpaces ? rawIn.replace(/\n$/, "") : rawIn.trim();
+      const sout = keepSpaces ? rawOut.replace(/\n$/, "") : rawOut.trim();
+      if(!sin.trim() && !sout.trim()) return; // 跳过全空样例行
+      if(!sin.trim() || !sout.trim()) throw new Error("编程题「" + title + "」第 " + (idx + 1) + " 组样例输入和输出都不能为空");
+      const dedupKey = keepSpaces ? sin : sin.trim();
+      if(seenIn.has(dedupKey)) throw new Error("编程题「" + title + "」存在重复的样例输入");
+      seenIn.add(dedupKey);
       samples.push({ in: sin, out: sout });
     });
   }
 
   return {
-    id, custom: true, cat, slot, source, title, limit, sourceUrl,
+    id, custom: true, cat, slot, compare, source, title, limit, sourceUrl,
     desc, input, output, samples, hint, code
   };
 }
@@ -262,6 +282,7 @@ function parseCustomPack(input){
 function stripInternalCustomFlag(q){
   const copy = Object.assign({}, q);
   delete copy.custom;
+  if(copy.compare === "auto") delete copy.compare;
   return copy;
 }
 
@@ -383,6 +404,8 @@ function resetCustomForm(targetType){
     r.checked = r.value === type;
   });
   document.getElementById("cfProgLimit").value = "1 秒 · 256 MB";
+  const cmpEl = document.getElementById("cfProgCompare");
+  if(cmpEl) cmpEl.value = "auto";
   setSampleRows([{ in: "", out: "" }]);
   syncCustomFormType(type);
   clearCustomFormValidation();
@@ -412,6 +435,8 @@ function editCustomQuestion(id){
     document.getElementById("cfProgSource").value = q.source;
     document.getElementById("cfProgLimit").value = q.limit;
     document.getElementById("cfProgUrl").value = q.sourceUrl || "";
+    const cmpEl = document.getElementById("cfProgCompare");
+    if(cmpEl) cmpEl.value = CUSTOM_COMPARE_MODES.includes(q.compare) ? q.compare : "auto";
     document.getElementById("cfProgDesc").value = q.desc;
     document.getElementById("cfProgInput").value = q.input || "";
     document.getElementById("cfProgOutput").value = q.output || "";
@@ -489,6 +514,7 @@ function saveCustomQuestionFromForm(event){
         in: row.querySelector("[data-sample-in]").value,
         out: row.querySelector("[data-sample-out]").value
       }));
+      const cmpEl = document.getElementById("cfProgCompare");
       const item = normalizeCustomProgram({
         id: editingCustomId || undefined,
         title: document.getElementById("cfProgTitle").value,
@@ -497,6 +523,7 @@ function saveCustomQuestionFromForm(event){
         source: document.getElementById("cfProgSource").value,
         limit: document.getElementById("cfProgLimit").value,
         sourceUrl: document.getElementById("cfProgUrl").value,
+        compare: cmpEl ? cmpEl.value : "auto",
         desc: document.getElementById("cfProgDesc").value,
         input: document.getElementById("cfProgInput").value,
         output: document.getElementById("cfProgOutput").value,
@@ -627,9 +654,11 @@ function renderCustomList(){
   const items = progs.concat(choices);
   listEl.innerHTML = items.map(q => {
     const title = isChoice(q) ? q.q : q.title;
+    const cmpTag = (!isChoice(q) && q.compare && q.compare !== "auto" && CUSTOM_COMPARE_LABELS[q.compare])
+      ? (" · " + CUSTOM_COMPARE_LABELS[q.compare]) : "";
     const sub = isChoice(q)
       ? ("选择题 · " + q.id + " · " + q.cat)
-      : (q.source + " · " + q.id + " · " + q.cat + (q.samples.length ? " · " + q.samples.length + " 组样例" : ""));
+      : (q.source + " · " + q.id + " · " + q.cat + (q.samples.length ? " · " + q.samples.length + " 组样例" : "") + cmpTag);
     return '<div class="custom-item">' +
       '<div class="custom-item-main">' +
         '<strong>' + slotBadge(q) + esc(title) + '</strong>' +

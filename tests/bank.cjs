@@ -25,9 +25,10 @@ const cppToolsSrc = fs.readFileSync(path.join(__dirname,'../cpp-tools.js'),'utf8
 vm.runInContext(cppToolsSrc, context);
 const templates = vm.runInContext('CPP_TEMPLATES', context);
 const tplEntries = Object.entries(templates);
-assert.ok(tplEntries.length >= 6, 'expected at least 6 C++14 templates');
+assert.ok(tplEntries.length >= 8, 'expected at least 8 C++14 templates');
 for(const [key, tpl] of tplEntries){
   assert.ok(tpl.label && tpl.code && tpl.code.includes('int main()'), 'invalid template ' + key);
+  assert.equal(context.lintCppCode(tpl.code, null).ok, true, 'template failed linter: ' + key);
 }
 function unescapeHtml(s){
   return s.replace(/<[^>]+>/g,'').replace(/&quot;/g,'"').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&');
@@ -49,9 +50,26 @@ const badTitles = badLint.items.map(i=>i.title).join('\n');
 for(const pat of [/sync_with_stdio|未关闭流同步/, /endl/, /200000/, /32 位 int/, /memset/, /getline/, /pow/, /size\(\) - 1/, /scanf/]){
   assert.match(badTitles, pat, 'linter missed ' + pat);
 }
-const staticArrLint = context.lintCppCode('#include <bits/stdc++.h>\nusing namespace std;\nint main(){ ios::sync_with_stdio(false); cin.tie(nullptr); static int a[200000]; cout << a[0] << "\\n"; return 0; }', null);
-assert.equal(staticArrLint.ok, true, 'static local array should not trigger stack overflow warning');
-console.log('C++14 templates, lossless syntax highlighter (71 solutions), and pitfall linter passed.');
+const extraBadLint = context.lintCppCode(
+  '#include <bits/stdc++.h>\nusing namespace std;\nvoid solve(){ int dp[1005][1005]; auto [x, y] = make_pair(1, 2); int g = std::gcd(x, y); vector<int> v={1,2}; sort(v.begin(), v.end(), [](int a, int b){ return a <= b; }); printf("%d\\n", g + dp[0][0]); }\nint main(){ ios::sync_with_stdio(false); cin.tie(nullptr); solve(); return 0; }',
+  null
+);
+assert.equal(extraBadLint.ok, false);
+const extraTitles = extraBadLint.items.map(i=>i.title).join('\n');
+for(const pat of [/\[1005\]\[1005\]/, /结构化绑定/, /std::gcd/, /混用 cin\/cout 与 scanf\/printf/, /<= 或 >=/]){
+  assert.match(extraTitles, pat, 'enhanced linter missed ' + pat);
+}
+const cleanGlobalAndStructLint = context.lintCppCode(
+  '#include <bits/stdc++.h>\nusing namespace std;\nint g[1005][1005];\nstruct Box { int arr[200000]; };\nint main(){ ios::sync_with_stdio(false); cin.tie(nullptr); static int a[200000]; vector<int> v={2,1}; sort(v.begin(), v.end(), [](int a, int b){ return a < b; }); cout << a[0] + g[0][0] + v[0] << "\\n"; return 0; }',
+  null
+);
+assert.equal(cleanGlobalAndStructLint.ok, true, 'global/struct/static arrays and strict sort should pass linter');
+const diagList = context.extractCompileDiagnostics('main.cpp:8:5: warning: unused variable\nmain.cpp:3:10: error: first err\nmain.cpp:3:20: error: same line\nmain.cpp:11:2: error: second err');
+assert.deepEqual(Array.from(diagList, d => d.line), [3, 11, 8]);
+const warnRep = context.renderJudgeReport({status:'AC',compileMs:120,compileOutput:'main.cpp:4:9: warning: unused variable',maxTimeMs:3,passed:1,total:1,results:[{index:0,status:'AC',timeMs:3,stdout:'1',stderr:''}]}, false, 'tokens');
+assert.match(warnRep.html, /data-jump-line="4"/);
+assert.match(warnRep.html, /定位警告第 4 行/);
+console.log('C++14 templates (8), lossless syntax highlighter (71 solutions), diagnostics, and pitfall linter passed.');
 
 const customBankSrc = fs.readFileSync(path.join(__dirname,'../custom-bank.js'),'utf8');
 vm.runInContext(customBankSrc, context);
@@ -66,8 +84,16 @@ assert.equal(context.lintCppCode(parsedDemo.programs[0].code, parsedDemo.program
 const exportedDemo = context.exportCustomPack(parsedDemo.programs, parsedDemo.choices, {name:'roundtrip'});
 assert.equal(exportedDemo.format, 'csp-helper-pack');
 assert.equal(exportedDemo.programs[0].custom, undefined);
+assert.equal(exportedDemo.programs[0].compare, undefined, 'default auto compare should be omitted on export');
 const reparsed = context.parseCustomPack(exportedDemo);
 assert.equal(reparsed.programs[0].title, parsedDemo.programs[0].title);
+// Custom compare mode round-trip and text-mode space preservation
+const textCustom = context.parseCustomPack({id:'txt1',title:'Space Format',desc:'d',compare:'text',samples:[{in:'  a',out:'  b  '}]});
+assert.equal(textCustom.programs[0].compare, 'text');
+assert.equal(context.judgeComparison(textCustom.programs[0]), 'text');
+assert.equal(textCustom.programs[0].samples[0].in, '  a');
+assert.equal(textCustom.programs[0].samples[0].out, '  b  ');
+assert.equal(context.exportCustomPack(textCustom.programs, []).programs[0].compare, 'text');
 // Shorthand array & single-question parsing
 const fromArr = context.parseCustomPack([{title:'Quick P',desc:'desc'}, {q:'Quick C',opts:['a','b','c','d'],ans:2}]);
 assert.equal(fromArr.programs.length, 1); assert.equal(fromArr.choices.length, 1);
@@ -76,11 +102,12 @@ const fromSingle = context.parseCustomPack({id:'my1',title:'Single',desc:'d'});
 assert.equal(fromSingle.programs[0].id, 'up_my1');
 // Reject unsafe or invalid custom inputs
 assert.throws(()=>context.parseCustomPack({title:'XSS',desc:'d',sourceUrl:'javascript:alert(1)'}), /http/);
+assert.throws(()=>context.parseCustomPack({title:'BadCmp',desc:'d',compare:'fuzzy'}), /compare/);
 assert.throws(()=>context.parseCustomPack({title:'Dup',desc:'d',samples:[{in:'1',out:'2'},{in:'1',out:'3'}]}), /重复/);
 assert.throws(()=>context.parseCustomPack({q:'Bad opts',opts:['a','a','c','d'],ans:0}), /重复/);
 assert.throws(()=>context.parseCustomPack({q:'Bad ans',opts:['a','b','c','d'],ans:4}), /0~3/);
 assert.throws(()=>context.parseCustomPack({title:'',desc:'d'}), /title/);
-console.log('Custom question bank schema, pack parser, security checks, and export round-trip passed.');
+console.log('Custom question bank schema, compare rules, pack parser, security checks, and export round-trip passed.');
 
 const { matchesExpected, detectCompiler } = require(path.join(__dirname, '../local-judge.cjs'));
 // The executable is only probed with --version. Resolve paths before switching to the temporary build folder.

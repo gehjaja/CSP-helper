@@ -538,6 +538,9 @@ h1,h2,h3{text-wrap:balance;}
 .btn-tool.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-on);}
 .btn-tool.danger-soft{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));color:var(--bad);}
 .study-panel label{display:block;margin:14px 0 6px;font-size:13.5px;font-weight:600;}
+.editor-label-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 6px;}
+.editor-label-row label{margin:0;}
+.editor-pos{font-size:12px;color:var(--muted);font-family:var(--mono);font-variant-numeric:tabular-nums;}
 .label-hint{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px;}
 .study-panel textarea,.study-panel select,.study-panel input{
   max-width:100%;padding:10px 12px;border:1px solid var(--line);
@@ -609,7 +612,9 @@ h1,h2,h3{text-wrap:balance;}
 .cpp-judge-report[data-state="stale"],.cpp-judge-report[data-state="running"]{font-size:13px;color:var(--muted);}
 .judge-message,.judge-difference{margin-top:6px;font-size:13px;overflow-wrap:anywhere;}
 .judge-difference{color:var(--warn);font-weight:600;}
+.judge-diag-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .judge-action{align-self:flex-start;margin-top:6px;}
+.judge-diag-bar .judge-action{margin-top:0;}
 .judge-diff-grid label{min-width:0;}
 .judge-diff-grid textarea{margin-top:5px;}
 #judgeSample{font-size:13px;padding:6px 8px;}
@@ -1297,10 +1302,23 @@ dialog.stl-dialog[open]{display:flex;flex-direction:column;}
           </div>
         </div>
 
-        <div class="field">
-          <label for="cfProgUrl">原题 / 第三方 OJ 链接（选填）</label>
-          <span class="field-hint">填写以 http:// 或 https:// 开头的链接后，刷题页可一键「复制代码并去 OJ ↗」。</span>
-          <input type="url" id="cfProgUrl" name="progUrl" maxlength="1000" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://www.luogu.com.cn/problem/P1001">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfProgUrl">原题 / 第三方 OJ 链接（选填）</label>
+            <span class="field-hint">填写以 http:// 或 https:// 开头的链接后，刷题页可一键「复制代码并去 OJ ↗」。</span>
+            <input type="url" id="cfProgUrl" name="progUrl" maxlength="1000" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://www.luogu.com.cn/problem/P1001">
+          </div>
+          <div class="field">
+            <label for="cfProgCompare">本地评测比对方式（选填）</label>
+            <span class="field-hint">字符串排版题请选「按行精确比对（保留空格）」。</span>
+            <select id="cfProgCompare" name="progCompare">
+              <option value="auto">自动（逐项，小数允许误差）</option>
+              <option value="tokens">逐项精确比对（忽略分隔空白）</option>
+              <option value="text">按行精确比对（保留空格）</option>
+              <option value="abs1e-4">浮点绝对误差 ≤ 0.0001</option>
+              <option value="abs0.1">浮点绝对误差 ≤ 0.1</option>
+            </select>
+          </div>
         </div>
 
         <div class="field">
@@ -5379,7 +5397,10 @@ function studyPanelHtml(program){
           copyButtonHtml("studyCode", "复制代码", "（我的 C++ 草稿）") +
         '</div>' +
       '</div>' +
-      '<label for="studyCode">C++14 代码草稿 <span class="label-hint">支持 Tab 缩进与 { 自动缩进</span></label>' +
+      '<div class="editor-label-row">' +
+        '<label for="studyCode">C++14 代码草稿 <span class="label-hint">Tab 缩进 · { 自动缩进 · Ctrl+/ 注释</span></label>' +
+        '<span class="editor-pos" id="studyCodePos">第 1 行 · 第 1 列 · 共 1 行</span>' +
+      '</div>' +
       '<textarea id="studyCode" spellcheck="false" rows="10" placeholder="在这里编写或粘贴 C++14 代码（可从上方一键插入常用模板）"></textarea>' +
       '<div id="cppToolsMount"></div>' +
       '<div class="oj-grid">' +
@@ -5393,7 +5414,56 @@ function studyPanelHtml(program){
 }
 
 function bindCodeEditorShortcuts(editor){
+  var posEl = document.getElementById("studyCodePos");
+  function updateCursorPos(){
+    if(!posEl || !posEl.isConnected) return;
+    var val = editor.value || "";
+    var caret = typeof editor.selectionStart === "number" ? editor.selectionStart : 0;
+    var before = val.slice(0, caret);
+    var lineNo = before.split("\n").length;
+    var colNo = caret - before.lastIndexOf("\n");
+    var totalLines = val ? val.split("\n").length : 1;
+    posEl.textContent = "第 " + lineNo + " 行 · 第 " + colNo + " 列 · 共 " + totalLines + " 行";
+  }
+  ["input", "keyup", "click", "select", "focus", "csp-cursor"].forEach(function(ev){
+    editor.addEventListener(ev, updateCursorPos);
+  });
+  updateCursorPos();
+
   editor.addEventListener("keydown", function(e){
+    if((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "/" || e.code === "Slash")){
+      e.preventDefault();
+      var start = editor.selectionStart, end = editor.selectionEnd, val = editor.value;
+      var lineStart = val.lastIndexOf("\n", start - 1) + 1;
+      var effectiveEnd = (end > start && val[end - 1] === "\n") ? end - 1 : end;
+      var lineEnd = val.indexOf("\n", effectiveEnd);
+      if(lineEnd === -1) lineEnd = val.length;
+      var block = val.slice(lineStart, lineEnd);
+      var lines = block.split("\n");
+      var nonEmpty = lines.filter(function(l){ return l.trim() !== ""; });
+      var allCommented = nonEmpty.length > 0 && nonEmpty.every(function(l){ return /^[ \t]*\/\//.test(l); });
+      var firstDelta = 0, totalDelta = 0;
+      var nextLines = lines.map(function(line, idx){
+        if(allCommented){
+          var stripped = line.replace(/^([ \t]*)\/\/ ?/, "$1");
+          var diff = stripped.length - line.length;
+          if(idx === 0) firstDelta = diff;
+          totalDelta += diff;
+          return stripped;
+        }
+        if(line.trim() === "" && nonEmpty.length > 0) return line;
+        var added = line.replace(/^([ \t]*)/, "$1// ");
+        var delta = added.length - line.length;
+        if(idx === 0) firstDelta = delta;
+        totalDelta += delta;
+        return added;
+      });
+      editor.setRangeText(nextLines.join("\n"), lineStart, lineEnd, "preserve");
+      editor.selectionStart = Math.max(lineStart, start + firstDelta);
+      editor.selectionEnd = Math.max(editor.selectionStart, end + totalDelta);
+      editor.dispatchEvent(new Event("input", {bubbles:true}));
+      return;
+    }
     if(e.key === "Tab"){
       e.preventDefault();
       var start = editor.selectionStart, end = editor.selectionEnd, val = editor.value;
