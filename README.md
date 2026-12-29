@@ -1,5 +1,7 @@
 # CSP 备考助手（C++14 专精版）
 
+[![许可证：MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 静态网站。请将 `index.html`、`cpp-tools.js`、`custom-bank.js`、`paper.js`、`review.js`、`sw.js`、`icon-192.png`、`icon-512.png` 和 `manifest.webmanifest` 放在同一目录，通过 HTTPS 或 localhost 访问。
 
 ## 本阶段功能
@@ -240,3 +242,9 @@ npm run test:browser
 
 - [gehjaja](https://github.com/gehjaja) · 项目维护者
 - OpenAI Codex · AI 辅助贡献，参与项目文档整理与许可信息核对。
+
+## 许可证
+
+本项目的原创代码采用 [MIT 许可证](LICENSE)。使用、修改或分发代码时，请在所有副本或实质性部分中保留版权声明和许可声明。
+
+历届 CSP 真题、题面、样例和第三方题库内容不在本许可范围内。复用这些材料前，请向相应权利人确认授权。
